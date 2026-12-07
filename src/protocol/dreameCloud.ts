@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
 import https from 'node:https';
 import zlib from 'node:zlib';
-import type { Logging } from 'homebridge';
-import type { DreameTransport } from './types';
+import type { DreameTransport, Logger } from './types';
 import { DreameError } from './types';
 
 // Same string table as the upstream Home Assistant integration (gzip + base64).
@@ -89,7 +88,7 @@ export class DreameCloud {
   private loginPromise?: Promise<void>;
 
   constructor(
-    private readonly log: Logging,
+    private readonly log: Logger,
     private readonly username: string,
     private readonly password: string,
     private readonly country: string,
@@ -229,7 +228,18 @@ export class DreameCloud {
       this.refreshToken = undefined;
       return this.doLogin(false);
     }
-    throw new DreameError(`Connexion au cloud ${this.accountType} refusée (HTTP ${res.status}): ${res.body.slice(0, 200)}`);
+    let detail = res.body.slice(0, 200);
+    try {
+      const err = JSON.parse(res.body) as Json;
+      if (err.error === 'invalid_user' || /password/i.test(String(err.error_description))) {
+        detail = 'identifiant ou mot de passe incorrect (vérifie aussi la région)';
+      } else if (err.error_description) {
+        detail = String(err.error_description);
+      }
+    } catch {
+      // keep raw body
+    }
+    throw new DreameError(`Connexion au cloud ${this.accountType} refusée : ${detail}`);
   }
 
   private signed(params: Json): Json {

@@ -22,7 +22,17 @@ Portage en TypeScript de la partie « contrôle » de l'intégration Home Assist
 
 ## Configuration
 
-Le plus simple est de passer par l'interface Homebridge UI (formulaire fourni). Exemple :
+### Avec Homebridge UI (recommandé)
+
+Ouvre les réglages du plugin (Plugins → Dreame Robot Vacuum → ⋮ → Plugin Config) :
+
+1. **+ Ajouter un aspirateur**, puis choisis l'app que tu utilises (Dreamehome, Mi Home, MOVAhome, Trouver ou Local).
+2. Saisis ton identifiant, ton mot de passe et la région, puis **Rechercher mes aspirateurs** : le plugin se connecte au compte et liste les robots trouvés.
+3. **Ajouter** sur ton robot, puis règle ce qui doit apparaître dans l'app Maison et ajoute tes pièces.
+
+Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son état, sa batterie et l'usure des consommables. Les changements sont enregistrés directement ; redémarre Homebridge pour les appliquer.
+
+### À la main (config.json)
 
 ```json
 {

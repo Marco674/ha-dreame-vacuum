@@ -1,6 +1,7 @@
 {
   "pluginAlias": "DreameRobotVacuum",
   "pluginType": "platform",
+  "customUi": true,
   "singular": true,
   "headerDisplay": "Aspirateurs robots Dreame / MOVA / Trouver (et Xiaomi basés sur Dreame). Connexion locale (IP + token), via le cloud Xiaomi (Mi Home) ou via le cloud Dreamehome.",
   "schema": {

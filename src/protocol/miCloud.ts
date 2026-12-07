@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
-import type { Logging } from 'homebridge';
 import { rc4Drop1024 } from './rc4';
-import type { DreameTransport } from './types';
+import type { DreameTransport, Logger } from './types';
 import { DreameError } from './types';
 
 export interface MiCloudDevice {
@@ -55,7 +54,7 @@ export class MiCloud {
   private loginPromise?: Promise<void>;
 
   constructor(
-    private readonly log: Logging,
+    private readonly log: Logger,
     private readonly username: string,
     private readonly password: string,
     private readonly country: string,

@@ -22,3 +22,11 @@ export interface DreameTransport {
 }
 
 export class DreameError extends Error {}
+
+/** Minimal logger interface (Homebridge's Logging satisfies it). */
+export interface Logger {
+  info(message: string, ...params: unknown[]): void;
+  warn(message: string, ...params: unknown[]): void;
+  error(message: string, ...params: unknown[]): void;
+  debug(message: string, ...params: unknown[]): void;
+}

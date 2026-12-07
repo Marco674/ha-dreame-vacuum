@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
-import type { Logging } from 'homebridge';
 import { ACTION, ActionName, ChargingStatus, DOCKING_PAUSED_TASK_STATUSES, PAUSED_TASK_STATUSES, PROP, PropName, Status } from './constants';
-import type { DreameTransport, MiotActionResult, MiotProperty } from './protocol/types';
+import type { DreameTransport, Logger, MiotActionResult, MiotProperty } from './protocol/types';
 import { DreameError } from './protocol/types';
 
 export type VacuumState = Partial<Record<PropName, number>>;
@@ -29,7 +28,7 @@ export class DreameVacuumDevice extends EventEmitter {
   private failures = 0;
 
   constructor(
-    private readonly log: Logging,
+    private readonly log: Logger,
     readonly name: string,
     private transport: DreameTransport,
     private readonly pollIntervalMs: number,
@@ -38,21 +37,25 @@ export class DreameVacuumDevice extends EventEmitter {
   }
 
   async start(): Promise<void> {
+    await this.readInfo();
+    await this.poll();
+    this.timer = setInterval(() => void this.poll(), this.pollIntervalMs);
+  }
+
+  /** Reads model / firmware with miIO.info (not always relayed by the clouds). */
+  async readInfo(): Promise<void> {
     try {
       const info = (await this.transport.send('miIO.info', [], 5000)) as Record<string, unknown> | undefined;
       if (info && typeof info === 'object') {
         this.info = {
-          model: info.model as string | undefined,
+          model: (info.model as string | undefined) ?? this.info.model,
           firmware: info.fw_ver as string | undefined,
           mac: info.mac as string | undefined,
         };
       }
     } catch (err) {
-      // miIO.info is not always relayed by the clouds
       this.log.debug(`[${this.name}] miIO.info indisponible :`, (err as Error).message);
     }
-    await this.poll();
-    this.timer = setInterval(() => void this.poll(), this.pollIntervalMs);
   }
 
   stop(): void {
@@ -68,39 +71,45 @@ export class DreameVacuumDevice extends EventEmitter {
     setTimeout(() => void this.poll(), 6000);
   }
 
+  /** Reads every known property once; throws on failure. */
+  async fetchState(): Promise<VacuumState> {
+    const names = (Object.keys(PROP) as PropName[]).filter((n) => n !== 'CLEANING_PROPERTIES' && !this.unsupported.has(n));
+    const results: MiotProperty[] = [];
+    for (let i = 0; i < names.length; i += 15) {
+      const batch = names.slice(i, i + 15).map((n) => ({ did: n, ...PROP[n] }));
+      const res = (await this.transport.send('get_properties', batch)) as MiotProperty[] | null;
+      if (!Array.isArray(res)) {
+        throw new DreameError('Réponse get_properties invalide');
+      }
+      results.push(...res);
+    }
+    const next: VacuumState = {};
+    for (const item of results) {
+      const name = (Object.keys(PROP) as PropName[]).find((n) => PROP[n].siid === item.siid && PROP[n].piid === item.piid);
+      if (!name) {
+        continue;
+      }
+      if (item.code === 0 && item.value !== undefined && item.value !== null && item.value !== '') {
+        const value = Number(item.value);
+        if (!Number.isNaN(value)) {
+          next[name] = value;
+        }
+      } else if (item.code === -4001 || item.code === -4003 || item.code === -704040002) {
+        // property does not exist on this model
+        this.unsupported.add(name);
+      }
+    }
+    this.state = next;
+    return next;
+  }
+
   async poll(): Promise<void> {
     if (this.polling) {
       return;
     }
     this.polling = true;
     try {
-      const names = (Object.keys(PROP) as PropName[]).filter((n) => n !== 'CLEANING_PROPERTIES' && !this.unsupported.has(n));
-      const results: MiotProperty[] = [];
-      for (let i = 0; i < names.length; i += 15) {
-        const batch = names.slice(i, i + 15).map((n) => ({ did: n, ...PROP[n] }));
-        const res = (await this.transport.send('get_properties', batch)) as MiotProperty[] | null;
-        if (!Array.isArray(res)) {
-          throw new DreameError('Réponse get_properties invalide');
-        }
-        results.push(...res);
-      }
-      const next: VacuumState = {};
-      for (const item of results) {
-        const name = (Object.keys(PROP) as PropName[]).find((n) => PROP[n].siid === item.siid && PROP[n].piid === item.piid);
-        if (!name) {
-          continue;
-        }
-        if (item.code === 0 && item.value !== undefined && item.value !== null && item.value !== '') {
-          const value = Number(item.value);
-          if (!Number.isNaN(value)) {
-            next[name] = value;
-          }
-        } else if (item.code === -4001 || item.code === -4003 || item.code === -704040002) {
-          // property does not exist on this model
-          this.unsupported.add(name);
-        }
-      }
-      this.state = next;
+      await this.fetchState();
       if (!this.isCleaning && this.status !== Status.SEGMENT_CLEANING) {
         this.activeSegments = [];
       }
@@ -180,6 +189,29 @@ export class DreameVacuumDevice extends EventEmitter {
   /** Actively cleaning right now (not paused, not returning). */
   get isCleaning(): boolean {
     return this.hasTask && !this.isPaused && !this.isReturning;
+  }
+
+  /** Short human readable status (French). */
+  get statusLabel(): string {
+    if (this.error) {
+      return 'En erreur';
+    }
+    if (this.isReturning) {
+      return 'Retour à la base';
+    }
+    if (this.isCleaning) {
+      return 'Nettoyage en cours';
+    }
+    if (this.hasTask && this.isPaused) {
+      return 'En pause';
+    }
+    if (this.isCharging) {
+      return 'En charge sur la base';
+    }
+    if (this.isDocked) {
+      return 'Sur la base';
+    }
+    return 'Inactif';
   }
 
   // ---------- commands ----------
