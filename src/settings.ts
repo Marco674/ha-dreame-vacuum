@@ -1,2 +1,2 @@
-export const PLATFORM_NAME = 'DreameVacuum';
-export const PLUGIN_NAME = 'homebridge-dreame-vacuum';
+export const PLATFORM_NAME = 'DreameRobotVacuum';
+export const PLUGIN_NAME = 'homebridge-dreame-robot-vacuum';

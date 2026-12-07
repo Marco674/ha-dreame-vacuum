@@ -1,4 +1,4 @@
-# homebridge-dreame-vacuum
+# homebridge-dreame-robot-vacuum
 
 Plugin [Homebridge](https://homebridge.io) pour les aspirateurs robots **Dreame**, **MOVA**, **Trouver** et les Xiaomi basés sur Dreame.
 Portage en TypeScript de la partie « contrôle » de l'intégration Home Assistant [Tasshack/dreame-vacuum](https://github.com/Tasshack/dreame-vacuum) (mêmes protocoles et mêmes identifiants MIoT).
@@ -26,7 +26,7 @@ Le plus simple est de passer par l'interface Homebridge UI (formulaire fourni). 
 
 ```json
 {
-  "platform": "DreameVacuum",
+  "platform": "DreameRobotVacuum",
   "devices": [
     {
       "name": "Aspirateur",
