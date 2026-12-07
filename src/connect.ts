@@ -23,6 +23,8 @@ export interface DeviceConfig {
   useCloudForCommands?: boolean;
   pollInterval?: number;
   offAction?: 'dock' | 'pause' | 'stop';
+  /** 'matter' (native vacuum in the Home app, default) or 'classic' (HomeKit fan + switches). */
+  homekitType?: 'matter' | 'classic';
   showDockSwitch?: boolean;
   showPauseSwitch?: boolean;
   showLocateSwitch?: boolean;

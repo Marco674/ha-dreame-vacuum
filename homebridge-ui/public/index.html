@@ -47,6 +47,15 @@
 <section id="view-list">
   <div id="device-list"></div>
   <button type="button" class="btn btn-primary" id="btn-add">+ Ajouter un aspirateur</button>
+  <details class="dv-card mt-3 mb-0">
+    <summary class="dv-title" style="cursor:pointer">Afficher un vrai aspirateur dans l'app Maison (Matter)</summary>
+    <div class="dv-sub mt-2" style="opacity:.85;word-break:normal">
+      Apple ne propose les aspirateurs robots dans Maison que via Matter (iOS 18.4 ou plus récent). Il faut Homebridge 2 avec Matter activé : ajoute ce bloc dans la section <code>bridge</code> de la config JSON (Homebridge UI → Config JSON) puis redémarre Homebridge :
+      <pre class="mt-2 mb-2" style="white-space:pre-wrap">"matter": { "externalsOnly": true, "enabled": false }</pre>
+      Ce réglage publie uniquement l'aspirateur en Matter (le reste de ton bridge ne change pas). Si Matter est déjà activé sur ton bridge, il n'y a rien à faire.
+      Au démarrage, le code d'appairage de l'aspirateur s'affiche dans les logs de Homebridge : dans Maison, « Ajouter un accessoire » → « Plus d'options » → saisis ce code.
+    </div>
+  </details>
 </section>
 
 <!-- ============ WIZARD: STEP 1 ============ -->
@@ -200,7 +209,7 @@
       return '<div class="dv-card"><div class="dv-row">' +
         '<div class="dv-robot">' + ROBOT_ICON + '</div>' +
         '<div class="dv-grow"><div class="dv-title">' + esc(d.name || 'Sans nom') + '</div>' +
-        '<div class="dv-sub"><span class="dv-pill">' + esc(CONNECTIONS[conn] || conn) + '</span>' + esc(describe(d)) + '</div></div>' +
+        '<div class="dv-sub"><span class="dv-pill">' + esc(CONNECTIONS[conn] || conn) + '</span><span class="dv-pill">' + (d.homekitType === 'classic' ? 'Classique' : 'Aspirateur Matter') + '</span>' + esc(describe(d)) + '</div></div>' +
         '<div class="dv-actions">' +
         '<button type="button" class="btn btn-sm btn-outline-primary" data-test="' + i + '">Tester</button>' +
         '<button type="button" class="btn btn-sm btn-primary" data-edit="' + i + '">Réglages</button>' +
@@ -392,16 +401,23 @@
         title: 'Passer par le cloud Xiaomi pour les commandes (si le robot n\'est pas joignable en local)', type: 'boolean',
         condition: { functionBody: 'return model.connection === "xiaomi";' },
       },
+      homekitType: {
+        title: 'Apparence dans l\'app Maison', type: 'string', default: 'matter', required: true,
+        oneOf: [
+          { title: 'Aspirateur (Matter) — recommandé', enum: ['matter'] },
+          { title: 'Classique : ventilateur + interrupteurs', enum: ['classic'] },
+        ],
+      },
       offAction: {
         title: 'Quand on éteint l\'aspirateur dans Maison', type: 'string', default: 'dock', required: true,
         oneOf: [{ title: 'Retour à la base', enum: ['dock'] }, { title: 'Pause', enum: ['pause'] }, { title: 'Arrêt sur place', enum: ['stop'] }],
       },
-      showDockSwitch: { title: 'Interrupteur « retour base »', type: 'boolean', default: true },
-      showLocateSwitch: { title: 'Interrupteur « localiser »', type: 'boolean', default: true },
-      showPauseSwitch: { title: 'Interrupteur « pause »', type: 'boolean', default: false },
-      showConsumables: { title: 'Entretien : brosses, filtre, serpillière', type: 'boolean', default: true },
-      showDockedSensor: { title: 'Capteur « sur la base »', type: 'boolean', default: false },
-      showErrorSensor: { title: 'Capteur « erreur » (pour les notifications)', type: 'boolean', default: false },
+      showDockSwitch: { title: 'Interrupteur « retour base »', type: 'boolean', default: true, condition: { functionBody: 'return model.homekitType === "classic";' } },
+      showLocateSwitch: { title: 'Interrupteur « localiser »', type: 'boolean', default: true, condition: { functionBody: 'return model.homekitType === "classic";' } },
+      showPauseSwitch: { title: 'Interrupteur « pause »', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
+      showConsumables: { title: 'Entretien : brosses, filtre, serpillière', type: 'boolean', default: true, condition: { functionBody: 'return model.homekitType === "classic";' } },
+      showDockedSensor: { title: 'Capteur « sur la base »', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
+      showErrorSensor: { title: 'Capteur « erreur » (pour les notifications)', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
       pollInterval: { title: 'Actualisation (secondes)', type: 'integer', minimum: 5, placeholder: 10 },
       rooms: {
         title: 'Pièces', type: 'array',
@@ -424,12 +440,12 @@
     },
     {
       type: 'fieldset', title: 'Dans l\'app Maison', expandable: true, expanded: true,
-      description: 'L\'aspirateur apparaît comme un ventilateur : allumé = nettoyage, vitesse = puissance d\'aspiration.',
-      items: ['offAction', 'showDockSwitch', 'showLocateSwitch', 'showPauseSwitch', 'showConsumables', 'showDockedSensor', 'showErrorSensor'],
+      description: 'En mode Matter, l\'aspirateur apparaît comme un vrai aspirateur : démarrer, pause, retour à la base, choix des pièces et de la puissance. Matter doit être activé dans Homebridge (voir l\'aide ci-dessous). En mode classique, il apparaît comme un ventilateur avec des interrupteurs.',
+      items: ['homekitType', 'offAction', 'showDockSwitch', 'showLocateSwitch', 'showPauseSwitch', 'showConsumables', 'showDockedSensor', 'showErrorSensor'],
     },
     {
       type: 'fieldset', title: 'Pièces', expandable: true, expanded: true,
-      description: 'Un interrupteur par pièce lance son nettoyage. Les pièces sont numérotées 1, 2, 3… sur la carte, dans l\'ordre où l\'app les a créées : essaie un numéro et regarde quelle pièce part.',
+      description: 'En mode Matter, ces pièces apparaissent dans l\'app Maison : tu choisis lesquelles nettoyer avant de lancer l\'aspirateur. En mode classique, chaque pièce devient un interrupteur. Les pièces sont numérotées 1, 2, 3… sur la carte, dans l\'ordre où l\'app Dreame les a créées : essaie un numéro et regarde quelle pièce part.',
       items: [{
         key: 'rooms', type: 'array', notitle: true, buttonText: 'Ajouter une pièce',
         items: [{ type: 'flex', 'flex-flow': 'row wrap', items: ['rooms[].name', 'rooms[].segmentId', 'rooms[].repeats'] }],

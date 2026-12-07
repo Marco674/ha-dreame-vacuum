@@ -14,11 +14,29 @@ Portage en TypeScript de la partie « contrôle » de l'intégration Home Assist
 
 ## Ce qui apparaît dans l'app Maison
 
-- **Ventilateur** (accessoire principal) : allumé = nettoyage en cours ; la vitesse règle la puissance d'aspiration (25 % Silencieux, 50 % Standard, 75 % Fort, 100 % Turbo). Éteindre renvoie à la base (réglable avec `offAction` : `dock`, `pause` ou `stop`).
-- **Batterie** : niveau, charge, batterie faible.
-- **Interrupteurs** : retour base, localiser, pause (optionnel), **une pièce par interrupteur** (`rooms`).
-- **Entretien** : brosse principale, brosse latérale, filtre, serpillière (si le robot les remonte), avec réinitialisation.
-- **Capteurs optionnels** : « sur la base » (contact), « erreur » (occupation, pratique pour les notifications).
+### Mode Matter (par défaut) : un vrai aspirateur
+
+L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou plus récent) :
+
+- **Démarrer / pause / reprendre / retour à la base**, avec l'état réel (nettoyage, en pause, retour, en charge, sur la base, erreur).
+- **Pièces** : celles que tu déclares dans la config apparaissent dans Maison ; tu choisis lesquelles nettoyer avant de lancer.
+- **Mode de nettoyage** = puissance d'aspiration (Silencieux, Standard, Fort, Turbo).
+- **Batterie** et **erreurs** (robot coincé, bac à poussière plein ou absent, réservoir vide…).
+- **Identifier** fait sonner le robot (« localiser »).
+
+Apple n'accepte les aspirateurs que via **Matter** : il faut **Homebridge 2** avec Matter activé. Le plus simple, sans rien changer au reste du bridge, est d'ajouter ceci dans la section `bridge` de `config.json` :
+
+```json
+"matter": { "externalsOnly": true, "enabled": false }
+```
+
+Au redémarrage, Homebridge publie l'aspirateur comme un appareil Matter indépendant et affiche son **code d'appairage** dans les logs. Dans Maison : « Ajouter un accessoire » → « Plus d'options » → saisir le code.
+
+Si Matter n'est pas activé, le plugin bascule automatiquement en mode classique et l'indique dans les logs.
+
+### Mode classique (`"homekitType": "classic"`)
+
+L'ancien affichage, pour Homebridge 1.x ou sans Matter : un **ventilateur** (allumé = nettoyage, vitesse = puissance), la batterie, des interrupteurs (retour base, localiser, pause, une pièce par interrupteur), l'entretien des consommables et des capteurs optionnels.
 
 ## Configuration
 
@@ -28,7 +46,7 @@ Ouvre les réglages du plugin (Plugins → Dreame Robot Vacuum → ⋮ → Plugi
 
 1. **+ Ajouter un aspirateur**, puis choisis l'app que tu utilises (Dreamehome, Mi Home, MOVAhome, Trouver ou Local).
 2. Saisis ton identifiant, ton mot de passe et la région, puis **Rechercher mes aspirateurs** : le plugin se connecte au compte et liste les robots trouvés.
-3. **Ajouter** sur ton robot, puis règle ce qui doit apparaître dans l'app Maison et ajoute tes pièces.
+3. **Ajouter** sur ton robot, puis choisis l'apparence dans Maison (aspirateur Matter ou classique) et ajoute tes pièces.
 
 Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son état, sa batterie et l'usure des consommables. Les changements sont enregistrés directement ; redémarre Homebridge pour les appliquer.
 

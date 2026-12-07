@@ -1,8 +1,9 @@
-import type { API, Characteristic, DynamicPlatformPlugin, Logging, PlatformAccessory, PlatformConfig, Service } from 'homebridge';
+import type { API, Characteristic, DynamicPlatformPlugin, Logging, MatterAccessory, PlatformAccessory, PlatformConfig, Service } from 'homebridge';
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import { DreameVacuumAccessory } from './accessory';
 import { DreameVacuumDevice } from './device';
 import { createTransport, DeviceConfig } from './connect';
+import { MatterVacuum } from './matterAccessory';
 
 export type { DeviceConfig, RoomConfig } from './connect';
 
@@ -10,6 +11,7 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
   readonly Service: typeof Service;
   readonly Characteristic: typeof Characteristic;
   private readonly cached = new Map<string, PlatformAccessory>();
+  private readonly cachedMatter = new Map<string, MatterAccessory>();
   private readonly devices: DreameVacuumDevice[] = [];
 
   constructor(readonly log: Logging, readonly config: PlatformConfig, readonly api: API) {
@@ -23,30 +25,77 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
     this.cached.set(accessory.UUID, accessory);
   }
 
+  configureMatterAccessory(accessory: MatterAccessory): void {
+    this.cachedMatter.set(accessory.UUID, accessory);
+  }
+
+  private deviceKey(cfg: DeviceConfig): string {
+    return String(cfg.deviceId ?? cfg.ip ?? cfg.name);
+  }
+
   private async setup(): Promise<void> {
     const configs = (this.config.devices ?? []) as DeviceConfig[];
-    const used = new Set<string>();
+    const usedHap = new Set<string>();
+    const usedMatter = new Set<string>();
+    const matterOn = typeof this.api.isMatterEnabled === 'function' && this.api.isMatterEnabled() && Boolean(this.api.matter);
+
     for (const cfg of configs) {
       if (!cfg?.name) {
         this.log.error('Chaque aspirateur doit avoir un nom');
         continue;
       }
-      const uuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:${cfg.deviceId ?? cfg.ip ?? cfg.name}`);
-      used.add(uuid);
+      const key = this.deviceKey(cfg);
+
+      if ((cfg.homekitType ?? 'matter') === 'matter') {
+        if (matterOn) {
+          const uuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:matter:${key}`);
+          usedMatter.add(uuid);
+          const vacuum = new MatterVacuum(this.api, this.log, cfg, uuid);
+          try {
+            await this.api.matter!.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [vacuum.build()]);
+            this.log.info(
+              `[${cfg.name}] Publié comme aspirateur Matter : ajoute-le dans l'app Maison avec son code d'appairage (Homebridge UI → Accessoires / logs).`,
+            );
+          } catch (err) {
+            this.log.error(`[${cfg.name}] Publication Matter impossible : ${(err as Error).message}`);
+            continue;
+          }
+          void this.startDevice(cfg, (device) => vacuum.attach(device));
+          continue;
+        }
+        this.log.warn(
+          `[${cfg.name}] Matter n'est pas activé sur ce bridge Homebridge : l'aspirateur est exposé en mode classique (ventilateur + interrupteurs). ` +
+            'Pour avoir un vrai aspirateur dans Maison, active Matter (Homebridge 2 : Réglages → Matter) puis redémarre.',
+        );
+      }
+
+      const uuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:${key}`);
+      usedHap.add(uuid);
       let accessory = this.cached.get(uuid);
       if (!accessory) {
         accessory = new this.api.platformAccessory(cfg.name, uuid);
         this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
       }
-      void this.startDevice(cfg, accessory);
+      const hapAccessory = accessory;
+      void this.startDevice(cfg, (device) => new DreameVacuumAccessory(this, hapAccessory, device, cfg));
     }
-    const stale = [...this.cached.values()].filter((a) => !used.has(a.UUID));
-    if (stale.length) {
-      this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, stale);
+
+    // Remove accessories that are no longer configured (or moved from classic to Matter)
+    const staleHap = [...this.cached.values()].filter((a) => !usedHap.has(a.UUID));
+    if (staleHap.length) {
+      this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, staleHap);
+    }
+    const staleMatter = [...this.cachedMatter.values()].filter((a) => !usedMatter.has(a.UUID));
+    if (staleMatter.length && this.api.matter) {
+      try {
+        await this.api.matter.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, staleMatter);
+      } catch (err) {
+        this.log.debug('Nettoyage Matter :', (err as Error).message);
+      }
     }
   }
 
-  private async startDevice(cfg: DeviceConfig, accessory: PlatformAccessory, attempt = 0): Promise<void> {
+  private async startDevice(cfg: DeviceConfig, bind: (device: DreameVacuumDevice) => void, attempt = 0): Promise<void> {
     try {
       const { transport, model } = await createTransport(this.log, cfg);
       const interval = Math.max(5, cfg.pollInterval ?? (transport.name === 'local' ? 10 : 20)) * 1000;
@@ -55,12 +104,12 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
         device.info.model = model;
       }
       this.devices.push(device);
-      new DreameVacuumAccessory(this, accessory, device, cfg);
+      bind(device);
       await device.start();
     } catch (err) {
       const delay = Math.min(30 * 2 ** attempt, 600);
       this.log.error(`[${cfg.name}] Initialisation impossible : ${(err as Error).message} — nouvel essai dans ${delay}s`);
-      setTimeout(() => void this.startDevice(cfg, accessory, attempt + 1), delay * 1000);
+      setTimeout(() => void this.startDevice(cfg, bind, attempt + 1), delay * 1000);
     }
   }
 }

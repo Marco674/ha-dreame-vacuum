@@ -13,68 +13,274 @@
         "items": {
           "type": "object",
           "properties": {
-            "name": { "title": "Nom", "type": "string", "required": true, "default": "Aspirateur" },
+            "name": {
+              "title": "Nom",
+              "type": "string",
+              "required": true,
+              "default": "Aspirateur"
+            },
             "connection": {
               "title": "Connexion",
               "type": "string",
               "default": "dreame",
               "oneOf": [
-                { "title": "Cloud Dreamehome", "enum": ["dreame"] },
-                { "title": "Cloud MOVAhome", "enum": ["mova"] },
-                { "title": "Cloud Trouver", "enum": ["trouver"] },
-                { "title": "Cloud Xiaomi Mi Home (récupère le token puis local)", "enum": ["xiaomi"] },
-                { "title": "Local (IP + token)", "enum": ["local"] }
+                {
+                  "title": "Cloud Dreamehome",
+                  "enum": [
+                    "dreame"
+                  ]
+                },
+                {
+                  "title": "Cloud MOVAhome",
+                  "enum": [
+                    "mova"
+                  ]
+                },
+                {
+                  "title": "Cloud Trouver",
+                  "enum": [
+                    "trouver"
+                  ]
+                },
+                {
+                  "title": "Cloud Xiaomi Mi Home (récupère le token puis local)",
+                  "enum": [
+                    "xiaomi"
+                  ]
+                },
+                {
+                  "title": "Local (IP + token)",
+                  "enum": [
+                    "local"
+                  ]
+                }
               ]
             },
-            "username": { "title": "Identifiant du compte", "type": "string", "condition": { "functionBody": "return model.devices[arrayIndices].connection !== 'local';" } },
-            "password": { "title": "Mot de passe", "type": "string", "x-schema-form": { "type": "password" }, "condition": { "functionBody": "return model.devices[arrayIndices].connection !== 'local';" } },
+            "username": {
+              "title": "Identifiant du compte",
+              "type": "string",
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].connection !== 'local';"
+              }
+            },
+            "password": {
+              "title": "Mot de passe",
+              "type": "string",
+              "x-schema-form": {
+                "type": "password"
+              },
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].connection !== 'local';"
+              }
+            },
             "country": {
               "title": "Région du serveur",
               "type": "string",
               "default": "eu",
               "oneOf": [
-                { "title": "Europe", "enum": ["eu"] },
-                { "title": "Chine", "enum": ["cn"] },
-                { "title": "États-Unis", "enum": ["us"] },
-                { "title": "Russie", "enum": ["ru"] },
-                { "title": "Singapour", "enum": ["sg"] },
-                { "title": "Inde", "enum": ["in"] },
-                { "title": "Corée", "enum": ["kr"] },
-                { "title": "Allemagne (Xiaomi)", "enum": ["de"] }
+                {
+                  "title": "Europe",
+                  "enum": [
+                    "eu"
+                  ]
+                },
+                {
+                  "title": "Chine",
+                  "enum": [
+                    "cn"
+                  ]
+                },
+                {
+                  "title": "États-Unis",
+                  "enum": [
+                    "us"
+                  ]
+                },
+                {
+                  "title": "Russie",
+                  "enum": [
+                    "ru"
+                  ]
+                },
+                {
+                  "title": "Singapour",
+                  "enum": [
+                    "sg"
+                  ]
+                },
+                {
+                  "title": "Inde",
+                  "enum": [
+                    "in"
+                  ]
+                },
+                {
+                  "title": "Corée",
+                  "enum": [
+                    "kr"
+                  ]
+                },
+                {
+                  "title": "Allemagne (Xiaomi)",
+                  "enum": [
+                    "de"
+                  ]
+                }
               ],
-              "condition": { "functionBody": "return model.devices[arrayIndices].connection !== 'local';" }
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].connection !== 'local';"
+              }
             },
-            "deviceId": { "title": "ID de l'appareil (did) ou adresse MAC", "type": "string", "description": "Optionnel : nécessaire seulement si le compte contient plusieurs aspirateurs (les IDs sont listés dans les logs)." },
-            "ip": { "title": "Adresse IP", "type": "string", "format": "ipv4", "description": "Obligatoire en local ; optionnelle en Xiaomi (sinon IP fournie par le cloud)." },
-            "token": { "title": "Token miIO (32 caractères hex)", "type": "string", "pattern": "^[0-9a-fA-F]{32}$", "condition": { "functionBody": "return model.devices[arrayIndices].connection === 'local';" } },
-            "useCloudForCommands": { "title": "Envoyer les commandes via le cloud Xiaomi (si l'aspirateur n'est pas joignable en local)", "type": "boolean", "default": false, "condition": { "functionBody": "return model.devices[arrayIndices].connection === 'xiaomi';" } },
-            "pollInterval": { "title": "Intervalle d'actualisation (secondes)", "type": "integer", "minimum": 5, "placeholder": 10 },
+            "deviceId": {
+              "title": "ID de l'appareil (did) ou adresse MAC",
+              "type": "string",
+              "description": "Optionnel : nécessaire seulement si le compte contient plusieurs aspirateurs (les IDs sont listés dans les logs)."
+            },
+            "ip": {
+              "title": "Adresse IP",
+              "type": "string",
+              "format": "ipv4",
+              "description": "Obligatoire en local ; optionnelle en Xiaomi (sinon IP fournie par le cloud)."
+            },
+            "token": {
+              "title": "Token miIO (32 caractères hex)",
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{32}$",
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].connection === 'local';"
+              }
+            },
+            "useCloudForCommands": {
+              "title": "Envoyer les commandes via le cloud Xiaomi (si l'aspirateur n'est pas joignable en local)",
+              "type": "boolean",
+              "default": false,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].connection === 'xiaomi';"
+              }
+            },
+            "pollInterval": {
+              "title": "Intervalle d'actualisation (secondes)",
+              "type": "integer",
+              "minimum": 5,
+              "placeholder": 10
+            },
+            "homekitType": {
+              "title": "Apparence dans l'app Maison",
+              "type": "string",
+              "default": "matter",
+              "oneOf": [
+                {
+                  "title": "Aspirateur (Matter) — recommandé, nécessite Matter activé dans Homebridge",
+                  "enum": [
+                    "matter"
+                  ]
+                },
+                {
+                  "title": "Classique : ventilateur + interrupteurs",
+                  "enum": [
+                    "classic"
+                  ]
+                }
+              ]
+            },
             "offAction": {
               "title": "Action quand on éteint l'aspirateur dans Maison",
               "type": "string",
               "default": "dock",
               "oneOf": [
-                { "title": "Retour à la base", "enum": ["dock"] },
-                { "title": "Pause", "enum": ["pause"] },
-                { "title": "Arrêt sur place", "enum": ["stop"] }
+                {
+                  "title": "Retour à la base",
+                  "enum": [
+                    "dock"
+                  ]
+                },
+                {
+                  "title": "Pause",
+                  "enum": [
+                    "pause"
+                  ]
+                },
+                {
+                  "title": "Arrêt sur place",
+                  "enum": [
+                    "stop"
+                  ]
+                }
               ]
             },
-            "showDockSwitch": { "title": "Interrupteur « retour base »", "type": "boolean", "default": true },
-            "showPauseSwitch": { "title": "Interrupteur « pause »", "type": "boolean", "default": false },
-            "showLocateSwitch": { "title": "Interrupteur « localiser »", "type": "boolean", "default": true },
-            "showConsumables": { "title": "Consommables (brosses, filtre, serpillière)", "type": "boolean", "default": true },
-            "showDockedSensor": { "title": "Capteur « sur la base »", "type": "boolean", "default": false },
-            "showErrorSensor": { "title": "Capteur « erreur »", "type": "boolean", "default": false },
+            "showDockSwitch": {
+              "title": "Interrupteur « retour base »",
+              "type": "boolean",
+              "default": true,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].homekitType === 'classic';"
+              }
+            },
+            "showPauseSwitch": {
+              "title": "Interrupteur « pause »",
+              "type": "boolean",
+              "default": false,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].homekitType === 'classic';"
+              }
+            },
+            "showLocateSwitch": {
+              "title": "Interrupteur « localiser »",
+              "type": "boolean",
+              "default": true,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].homekitType === 'classic';"
+              }
+            },
+            "showConsumables": {
+              "title": "Consommables (brosses, filtre, serpillière)",
+              "type": "boolean",
+              "default": true,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].homekitType === 'classic';"
+              }
+            },
+            "showDockedSensor": {
+              "title": "Capteur « sur la base »",
+              "type": "boolean",
+              "default": false,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].homekitType === 'classic';"
+              }
+            },
+            "showErrorSensor": {
+              "title": "Capteur « erreur »",
+              "type": "boolean",
+              "default": false,
+              "condition": {
+                "functionBody": "return model.devices[arrayIndices].homekitType === 'classic';"
+              }
+            },
             "rooms": {
               "title": "Pièces",
-              "description": "Un interrupteur par pièce lance le nettoyage de cette pièce. L'ID de segment est l'ID de la pièce sur la carte (1, 2, 3…).",
+              "description": "En mode Matter, les pièces apparaissent dans l'app Maison (choix des pièces avant de lancer). En mode classique, un interrupteur par pièce. L'ID de segment est le numéro de la pièce sur la carte (1, 2, 3…).",
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "name": { "title": "Nom", "type": "string", "required": true },
-                  "segmentId": { "title": "ID de segment", "type": "integer", "minimum": 1, "required": true },
-                  "repeats": { "title": "Passages", "type": "integer", "minimum": 1, "maximum": 3, "default": 1 }
+                  "name": {
+                    "title": "Nom",
+                    "type": "string",
+                    "required": true
+                  },
+                  "segmentId": {
+                    "title": "ID de segment",
+                    "type": "integer",
+                    "minimum": 1,
+                    "required": true
+                  },
+                  "repeats": {
+                    "title": "Passages",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3,
+                    "default": 1
+                  }
                 }
               }
             }
