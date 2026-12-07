@@ -1,0 +1,28 @@
+{
+  "name": "homebridge-dreame-vacuum",
+  "displayName": "Dreame Vacuum",
+  "version": "0.1.0",
+  "description": "Homebridge plugin for Dreame / MOVA / Trouver robot vacuums (local miIO, Xiaomi cloud, Dreamehome cloud). Port of the Tasshack/dreame-vacuum Home Assistant integration.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Marco674/ha-dreame-vacuum.git" },
+  "bugs": { "url": "https://github.com/Marco674/ha-dreame-vacuum/issues" },
+  "homepage": "https://github.com/Marco674/ha-dreame-vacuum#readme",
+  "main": "dist/index.js",
+  "files": ["dist", "config.schema.json", "README.md"],
+  "keywords": ["homebridge-plugin", "dreame", "vacuum", "xiaomi", "miio", "mova", "trouver"],
+  "engines": {
+    "node": "^18.20.4 || ^20.15.1 || ^22 || ^24",
+    "homebridge": "^1.8.0 || ^2.0.0-beta.0"
+  },
+  "scripts": {
+    "build": "rimraf ./dist && tsc",
+    "watch": "tsc -w",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "homebridge": "^2.5.1",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.2"
+  }
+}
