@@ -1,5 +1,5 @@
 import type { API, Logging, MatterAccessory } from 'homebridge';
-import { ERROR_NAMES, SUCTION_LEVELS } from './constants';
+import { CLEANING_MODE_NAMES, CleaningMode, ERROR_NAMES, SUCTION_LEVELS } from './constants';
 import type { DeviceConfig } from './connect';
 import type { DreameVacuumDevice } from './device';
 
@@ -16,15 +16,44 @@ const TAG = {
   // RvcCleanMode tags
   DEEP_CLEAN: 16384,
   VACUUM: 16385,
+  MOP: 16386,
+  VACUUM_THEN_MOP: 16387,
 } as const;
 
-/** Clean modes = Dreame suction levels 0..3 (mode = level + 1). */
-const CLEAN_MODES = [
-  { label: SUCTION_LEVELS[0], mode: 1, modeTags: [{ value: TAG.VACUUM }, { value: TAG.QUIET }] },
-  { label: SUCTION_LEVELS[1], mode: 2, modeTags: [{ value: TAG.VACUUM }, { value: TAG.AUTO }] },
-  { label: SUCTION_LEVELS[2], mode: 3, modeTags: [{ value: TAG.VACUUM }, { value: TAG.DEEP_CLEAN }] },
-  { label: SUCTION_LEVELS[3], mode: 4, modeTags: [{ value: TAG.VACUUM }, { value: TAG.MAX }] },
-];
+/** Clean mode ids 1..4 = vacuum at suction level 0..3; mop modes have fixed ids. */
+const SUCTION_TAGS = [TAG.QUIET, TAG.AUTO, TAG.DEEP_CLEAN, TAG.MAX];
+const MOP_MODE_ID: Partial<Record<CleaningMode, number>> = {
+  [CleaningMode.MOPPING]: 10,
+  [CleaningMode.SWEEPING_AND_MOPPING]: 11,
+  [CleaningMode.MOPPING_AFTER_SWEEPING]: 12,
+};
+const MOP_MODE_TAGS: Partial<Record<CleaningMode, number[]>> = {
+  [CleaningMode.MOPPING]: [TAG.MOP],
+  [CleaningMode.SWEEPING_AND_MOPPING]: [TAG.VACUUM, TAG.MOP],
+  [CleaningMode.MOPPING_AFTER_SWEEPING]: [TAG.VACUUM_THEN_MOP],
+};
+
+/** Matter clean modes for the cleaning modes a robot supports (empty list = vacuum only). */
+function cleanModesFor(cleaningModes: CleaningMode[]) {
+  const vacuumLabel = (i: number) => (cleaningModes.length ? `Aspiration – ${SUCTION_LEVELS[i]}` : SUCTION_LEVELS[i]);
+  const modes: { label: string; mode: number; modeTags: { value: number }[] }[] = SUCTION_LEVELS.map((_, i) => ({
+    label: vacuumLabel(i),
+    mode: i + 1,
+    modeTags: [{ value: TAG.VACUUM }, { value: SUCTION_TAGS[i] }],
+  }));
+  for (const m of cleaningModes) {
+    const id = MOP_MODE_ID[m];
+    if (id) {
+      modes.push({ label: CLEANING_MODE_NAMES[m], mode: id, modeTags: MOP_MODE_TAGS[m]!.map((value) => ({ value })) });
+    }
+  }
+  return modes;
+}
+
+/** What is remembered between restarts (Matter accessory context). */
+export interface MatterVacuumContext {
+  cleaningModes?: CleaningMode[];
+}
 
 /** Matter RVC operational states. */
 const OP = { STOPPED: 0, RUNNING: 1, PAUSED: 2, ERROR: 3, SEEKING_CHARGER: 64, CHARGING: 65, DOCKED: 66 } as const;
@@ -62,14 +91,18 @@ export class MatterVacuum {
   private lastPushed = new Map<string, string>();
   private hadTask = false;
   private lastError = 0;
+  /** Cleaning modes the accessory was registered with (from the cache, refined once the robot answers). */
+  private cleaningModes: CleaningMode[];
 
   constructor(
     private readonly api: API,
     private readonly log: Logging,
     private readonly cfg: DeviceConfig,
     uuid: string,
+    cached?: MatterVacuumContext,
   ) {
     this.uuid = uuid;
+    this.cleaningModes = Array.isArray(cached?.cleaningModes) ? cached!.cleaningModes : [];
     const seen = new Set<number>();
     this.rooms = (cfg.rooms ?? [])
       .filter((r) => r?.name && Number(r.segmentId) > 0)
@@ -88,7 +121,7 @@ export class MatterVacuum {
         ],
         currentMode: RUN_MODE.IDLE,
       },
-      rvcCleanMode: { supportedModes: CLEAN_MODES, currentMode: 2 },
+      rvcCleanMode: { supportedModes: cleanModesFor(this.cleaningModes), currentMode: 2 },
       rvcOperationalState: {
         operationalStateList: [
           { operationalStateId: OP.STOPPED },
@@ -134,7 +167,7 @@ export class MatterVacuum {
       serialNumber: String(this.cfg.deviceId ?? this.cfg.ip ?? this.uuid.slice(0, 8)).slice(0, 32),
       manufacturer: 'Dreame',
       model: 'Robot Vacuum',
-      context: {},
+      context: { cleaningModes: this.cleaningModes } satisfies MatterVacuumContext,
       clusters,
       handlers: {
         rvcRunMode: {
@@ -144,9 +177,7 @@ export class MatterVacuum {
         },
         rvcCleanMode: {
           changeToMode: async (req) => {
-            const level = req.newMode - 1;
-            this.log.info(`[${this.cfg.name}] Puissance d'aspiration : ${SUCTION_LEVELS[level] ?? level}`);
-            await this.ready().setSuctionLevel(level);
+            await this.changeCleanMode(req.newMode);
           },
         },
         rvcOperationalState: {
@@ -202,6 +233,62 @@ export class MatterVacuum {
       throw new this.api.matter!.status.Busy('Aspirateur pas encore connecté');
     }
     return this.device;
+  }
+
+  private async changeCleanMode(mode: number): Promise<void> {
+    const device = this.ready();
+    if (mode >= 1 && mode <= 4) {
+      const level = mode - 1;
+      this.log.info(`[${this.cfg.name}] Aspiration, puissance ${SUCTION_LEVELS[level]}`);
+      if (device.supportedCleaningModes.includes(CleaningMode.SWEEPING)) {
+        await device.setCleaningMode(CleaningMode.SWEEPING);
+      }
+      await device.setSuctionLevel(level);
+      return;
+    }
+    const cleaningMode = (Object.keys(MOP_MODE_ID).map(Number) as CleaningMode[]).find((m) => MOP_MODE_ID[m] === mode);
+    if (cleaningMode === undefined) {
+      throw new this.api.matter!.status.ConstraintError(`Mode inconnu : ${mode}`);
+    }
+    this.log.info(`[${this.cfg.name}] Mode : ${CLEANING_MODE_NAMES[cleaningMode]}`);
+    await device.setCleaningMode(cleaningMode);
+  }
+
+  /** Current Matter clean mode id from the robot state. */
+  private currentCleanMode(d: DreameVacuumDevice): number | undefined {
+    const m = d.cleaningMode;
+    if (m !== undefined && m !== CleaningMode.SWEEPING && MOP_MODE_ID[m] && this.cleaningModes.includes(m)) {
+      return MOP_MODE_ID[m];
+    }
+    if (d.suctionLevel !== undefined && d.suctionLevel >= 0 && d.suctionLevel <= 3) {
+      return d.suctionLevel + 1;
+    }
+    return undefined;
+  }
+
+  /** Once the robot answered, publish the cleaning modes it really supports. */
+  private async syncCleaningModes(d: DreameVacuumDevice): Promise<void> {
+    const detected = d.supportedCleaningModes;
+    if (JSON.stringify(detected) === JSON.stringify(this.cleaningModes)) {
+      return;
+    }
+    const previous = this.cleaningModes;
+    this.cleaningModes = detected;
+    const names = detected.map((m) => CLEANING_MODE_NAMES[m]).join(', ') || 'aspiration seule';
+    try {
+      await this.api.matter!.updateAccessoryState(this.uuid, 'rvcCleanMode', { supportedModes: cleanModesFor(detected) });
+      this.log.info(`[${this.cfg.name}] Modes de nettoyage disponibles : ${names}`);
+    } catch (err) {
+      this.log.info(`[${this.cfg.name}] Modes de nettoyage détectés (${names}) : ils apparaîtront dans Maison après un redémarrage de Homebridge.`);
+      this.log.debug(`[${this.cfg.name}] Mise à jour des modes refusée :`, (err as Error).message);
+      this.cleaningModes = previous;
+    }
+    // Remember them for the next start
+    try {
+      await this.api.matter!.updatePlatformAccessories([{ ...this.build(), context: { cleaningModes: detected } }]);
+    } catch (err) {
+      this.log.debug(`[${this.cfg.name}] Sauvegarde des modes impossible :`, (err as Error).message);
+    }
   }
 
   private async changeRunMode(mode: number): Promise<void> {
@@ -284,8 +371,10 @@ export class MatterVacuum {
         : { errorStateId: ERR.NONE },
     });
     await this.push('rvcRunMode', { currentMode: d.hasTask || d.isCleaning ? RUN_MODE.CLEANING : RUN_MODE.IDLE });
-    if (d.suctionLevel !== undefined && d.suctionLevel >= 0 && d.suctionLevel <= 3) {
-      await this.push('rvcCleanMode', { currentMode: d.suctionLevel + 1 });
+    await this.syncCleaningModes(d);
+    const cleanMode = this.currentCleanMode(d);
+    if (cleanMode !== undefined) {
+      await this.push('rvcCleanMode', { currentMode: cleanMode });
     }
     if (d.battery !== undefined) {
       const level = Math.max(0, Math.min(100, d.battery));

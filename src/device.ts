@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { ACTION, ActionName, ChargingStatus, DOCKING_PAUSED_TASK_STATUSES, PAUSED_TASK_STATUSES, PROP, PropName, Status } from './constants';
+import { ACTION, ActionName, ChargingStatus, CleaningMode, DOCKING_PAUSED_TASK_STATUSES, PAUSED_TASK_STATUSES, PROP, PropName, Status } from './constants';
 import type { DreameTransport, Logger, MiotActionResult, MiotProperty } from './protocol/types';
 import { DreameError } from './protocol/types';
 
@@ -159,6 +159,87 @@ export class DreameVacuumDevice extends EventEmitter {
 
   get suctionLevel(): number | undefined {
     return this.state.SUCTION_LEVEL;
+  }
+
+  // ---------- cleaning mode (vacuum / mop) ----------
+  // Port of _cleaning_mode_changed / _update_cleaning_mode from the HA integration, with the
+  // capabilities inferred from the properties the robot reports.
+
+  /** Robot with a self-wash station. */
+  get hasSelfWashBase(): boolean {
+    return this.state.SELF_WASH_BASE_STATUS !== undefined;
+  }
+
+  /** Robot with an auto-empty station. */
+  get hasAutoEmptyBase(): boolean {
+    return this.state.AUTO_EMPTY_STATUS !== undefined || this.state.DUST_COLLECTION !== undefined;
+  }
+
+  /** The mop can be lifted, so the robot can vacuum only with the mop attached. */
+  get mopPadLifting(): boolean {
+    return this.hasSelfWashBase && this.hasAutoEmptyBase;
+  }
+
+  /** The cleaning mode property packs several settings (mode in the low bits). */
+  private get packedCleaningMode(): boolean {
+    const raw = this.state.CLEANING_MODE;
+    return this.hasSelfWashBase || (raw !== undefined && raw > 3);
+  }
+
+  private get cleaningModeMask(): number {
+    return this.mopPadLifting ? 0x03 : 0x01;
+  }
+
+  /** Cleaning modes this robot accepts (empty when it has no mopping at all). */
+  get supportedCleaningModes(): CleaningMode[] {
+    if (this.state.CLEANING_MODE === undefined) {
+      return [];
+    }
+    if (this.mopPadLifting) {
+      return [CleaningMode.SWEEPING, CleaningMode.MOPPING, CleaningMode.SWEEPING_AND_MOPPING, CleaningMode.MOPPING_AFTER_SWEEPING];
+    }
+    if (this.packedCleaningMode) {
+      // Self-wash station without mop lifting: vacuum-only means removing the mop
+      return [CleaningMode.MOPPING, CleaningMode.SWEEPING_AND_MOPPING];
+    }
+    return [CleaningMode.SWEEPING, CleaningMode.MOPPING, CleaningMode.SWEEPING_AND_MOPPING];
+  }
+
+  get cleaningMode(): CleaningMode | undefined {
+    const raw = this.state.CLEANING_MODE;
+    if (raw === undefined) {
+      return undefined;
+    }
+    const code = this.packedCleaningMode ? raw & this.cleaningModeMask : raw;
+    if (this.mopPadLifting) {
+      return ({ 0: CleaningMode.SWEEPING_AND_MOPPING, 1: CleaningMode.MOPPING, 2: CleaningMode.SWEEPING, 3: CleaningMode.MOPPING_AFTER_SWEEPING } as Record<number, CleaningMode>)[code];
+    }
+    if (this.packedCleaningMode) {
+      return code === 1 ? CleaningMode.MOPPING : CleaningMode.SWEEPING_AND_MOPPING;
+    }
+    return code in CleaningMode ? (code as CleaningMode) : undefined;
+  }
+
+  async setCleaningMode(mode: CleaningMode): Promise<void> {
+    const raw = this.state.CLEANING_MODE;
+    if (raw === undefined) {
+      throw new DreameError("Cet aspirateur n'a pas de mode serpillière");
+    }
+    if (!this.supportedCleaningModes.includes(mode)) {
+      throw new DreameError('Mode non disponible sur cet aspirateur');
+    }
+    let code: number = mode;
+    if (this.mopPadLifting) {
+      code = ({ [CleaningMode.SWEEPING]: 2, [CleaningMode.MOPPING]: 1, [CleaningMode.SWEEPING_AND_MOPPING]: 0, [CleaningMode.MOPPING_AFTER_SWEEPING]: 3 } as Record<number, number>)[mode];
+    } else if (this.packedCleaningMode) {
+      code = mode === CleaningMode.MOPPING ? 1 : 0;
+    }
+    // Keep the other packed settings (self-clean area, humidity...) untouched
+    const value = this.packedCleaningMode ? (raw & ~this.cleaningModeMask) | code : code;
+    if (value === raw) {
+      return;
+    }
+    await this.setProperty('CLEANING_MODE', value);
   }
 
   get isCharging(): boolean {

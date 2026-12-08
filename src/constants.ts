@@ -11,6 +11,10 @@ export const PROP = {
   WATER_VOLUME: { siid: 4, piid: 5 },
   TASK_STATUS: { siid: 4, piid: 7 },
   CLEANING_PROPERTIES: { siid: 4, piid: 10 },
+  CLEANING_MODE: { siid: 4, piid: 23 },
+  SELF_WASH_BASE_STATUS: { siid: 4, piid: 25 },
+  DUST_COLLECTION: { siid: 15, piid: 3 },
+  AUTO_EMPTY_STATUS: { siid: 15, piid: 5 },
   MAIN_BRUSH_LEFT: { siid: 9, piid: 2 },
   SIDE_BRUSH_LEFT: { siid: 10, piid: 2 },
   FILTER_LEFT: { siid: 11, piid: 1 },
@@ -65,6 +69,21 @@ export const PAUSED_TASK_STATUSES = new Set([6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 export const DOCKING_PAUSED_TASK_STATUSES = new Set([11, 16]);
 
 export const SUCTION_LEVELS = ['Silencieux', 'Standard', 'Fort', 'Turbo'];
+
+/** Dreame cleaning modes (DreameVacuumCleaningMode). */
+export enum CleaningMode {
+  SWEEPING = 0,
+  MOPPING = 1,
+  SWEEPING_AND_MOPPING = 2,
+  MOPPING_AFTER_SWEEPING = 3,
+}
+
+export const CLEANING_MODE_NAMES: Record<CleaningMode, string> = {
+  [CleaningMode.SWEEPING]: 'Aspiration',
+  [CleaningMode.MOPPING]: 'Serpillière',
+  [CleaningMode.SWEEPING_AND_MOPPING]: 'Aspiration + serpillière',
+  [CleaningMode.MOPPING_AFTER_SWEEPING]: 'Serpillière après aspiration',
+};
 
 /** A few common error codes (DreameVacuumErrorCode). */
 export const ERROR_NAMES: Record<number, string> = {

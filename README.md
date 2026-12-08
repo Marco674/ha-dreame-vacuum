@@ -20,7 +20,10 @@ L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou pl
 
 - **Démarrer / pause / reprendre / retour à la base**, avec l'état réel (nettoyage, en pause, retour, en charge, sur la base, erreur).
 - **Pièces** : celles que tu déclares dans la config apparaissent dans Maison ; tu choisis lesquelles nettoyer avant de lancer.
-- **Mode de nettoyage** = puissance d'aspiration (Silencieux, Standard, Fort, Turbo).
+- **Modes de nettoyage** : aspiration (Silencieux, Standard, Fort, Turbo) et, si ton robot a une serpillière, « Serpillière », « Aspiration + serpillière » et « Serpillière après aspiration ». Le plugin détecte tout seul les modes que ton robot accepte :
+  - robot avec station qui relève la serpillière (L10s Ultra, L20, X30, X40…) : les 4 modes ;
+  - robot avec station de lavage sans relevage : serpillière, ou aspiration + serpillière (pour aspirer seul, retire la serpillière) ;
+  - robot sans station avec réservoir d'eau : aspiration, serpillière, ou les deux.
 - **Batterie** et **erreurs** (robot coincé, bac à poussière plein ou absent, réservoir vide…).
 - **Identifier** fait sonner le robot (« localiser »).
 

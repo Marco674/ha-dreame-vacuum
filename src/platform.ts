@@ -3,7 +3,7 @@ import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import { DreameVacuumAccessory } from './accessory';
 import { DreameVacuumDevice } from './device';
 import { createTransport, DeviceConfig } from './connect';
-import { MatterVacuum } from './matterAccessory';
+import { MatterVacuum, MatterVacuumContext } from './matterAccessory';
 
 export type { DeviceConfig, RoomConfig } from './connect';
 
@@ -50,7 +50,7 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
         if (matterOn) {
           const uuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:matter:${key}`);
           usedMatter.add(uuid);
-          const vacuum = new MatterVacuum(this.api, this.log, cfg, uuid);
+          const vacuum = new MatterVacuum(this.api, this.log, cfg, uuid, this.cachedMatter.get(uuid)?.context as MatterVacuumContext | undefined);
           try {
             await this.api.matter!.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [vacuum.build()]);
             this.log.info(
