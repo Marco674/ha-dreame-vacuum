@@ -24,6 +24,7 @@ L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou pl
   - robot avec station qui relève la serpillière (L10s Ultra, L20, X30, X40…) : les 4 modes ;
   - robot avec station de lavage sans relevage : serpillière, ou aspiration + serpillière (pour aspirer seul, retire la serpillière) ;
   - robot sans station avec réservoir d'eau : aspiration, serpillière, ou les deux.
+- **Lavage** : sous « Laver », Maison propose 3 intensités (Silencieux, Automatique, Max) ; chacune règle l'humidité de la serpillière sur une valeur que tu choisis dans les réglages du plugin (par défaut 6, 16 et 26 sur 32).
 - **Batterie** et **erreurs** (robot coincé, bac à poussière plein ou absent, réservoir vide…).
 - **Identifier** fait sonner le robot (« localiser »).
 
@@ -83,6 +84,15 @@ Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son
 ```
 
 Si le compte contient plusieurs aspirateurs, les `did` sont listés dans les logs au démarrage : renseignez `deviceId`.
+
+### Lavage : humidité et fréquence
+
+Le bouton **Lavage** de chaque aspirateur, dans les réglages du plugin, lit et règle directement dans le robot (comme l'app Dreame) :
+
+- **l'humidité de la serpillière**, de 1 à 32 (32 = le plus humide) ;
+- **la fréquence de lavage de la serpillière en m²** (robots avec station de lavage).
+
+Comme dans l'app Dreame, une humidité au-dessus de 26 limite la fréquence à 20 m². Si la station est réglée pour laver « par pièce » ou « intelligent », la valeur en m² n'est utilisée qu'en mode « par surface » (ce choix se fait dans l'app Dreame).
 
 ### Pièces
 

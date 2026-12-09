@@ -25,6 +25,7 @@ const withTimeout = (promise, ms, message) =>
       this.onRequest('/discover', (payload) => this.discover(payload));
       this.onRequest('/test', (payload) => this.test(payload));
       this.onRequest('/maps', (payload) => this.maps(payload));
+      this.onRequest('/mop', (payload) => this.mop(payload));
       this.ready();
     }
 
@@ -43,6 +44,33 @@ const withTimeout = (promise, ms, message) =>
         return { maps };
       } catch (err) {
         throw new RequestError(err.message || String(err), { step: 'maps' });
+      }
+    }
+
+    /** Reads (and optionally changes) the mop humidity and washing frequency of the robot. */
+    async mop(payload) {
+      let transport;
+      try {
+        const { device: cfg = {}, wetness, area } = payload || {};
+        const created = await withTimeout(createTransport(logger, cfg), 45000, 'Connexion impossible (délai dépassé)');
+        transport = created.transport;
+        const device = new DreameVacuumDevice(logger, cfg.name || 'Aspirateur', transport, 60000);
+        await withTimeout(device.fetchState(), 15000, "L'aspirateur ne répond pas (délai dépassé)");
+        if (area !== undefined && area !== null && area !== '') {
+          await withTimeout(device.setSelfCleanArea(Number(area)), 15000, 'Réglage de la fréquence : délai dépassé');
+          await device.fetchState();
+        }
+        if (wetness !== undefined && wetness !== null && wetness !== '') {
+          await withTimeout(device.setWetnessLevel(Number(wetness)), 15000, "Réglage de l'humidité : délai dépassé");
+          await device.fetchState();
+        }
+        return { wetness: device.wetnessLevel, area: device.selfCleanArea, selfWash: device.hasSelfWashBase };
+      } catch (err) {
+        throw new RequestError(err.message || String(err), { step: 'mop' });
+      } finally {
+        if (transport) {
+          transport.close();
+        }
       }
     }
 

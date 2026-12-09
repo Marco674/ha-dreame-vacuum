@@ -242,6 +242,51 @@ export class DreameVacuumDevice extends EventEmitter {
     await this.setProperty('CLEANING_MODE', value);
   }
 
+  // ---------- mopping settings ----------
+
+  /** Mop humidity 1..32 (32 = wettest), when the robot has this setting. */
+  get wetnessLevel(): number | undefined {
+    return this.state.ONBOARD_WETNESS_LEVEL ?? this.state.WETNESS_LEVEL;
+  }
+
+  async setWetnessLevel(level: number): Promise<void> {
+    if (this.wetnessLevel === undefined) {
+      throw new DreameError("Cet aspirateur n'a pas de réglage d'humidité de la serpillière");
+    }
+    const value = Math.max(1, Math.min(32, Math.round(level)));
+    // Same rule as the Dreame app: a very wet mop must be washed at least every 20 m²
+    const area = this.selfCleanArea;
+    if (value > 26 && area !== undefined && area > 20) {
+      await this.setSelfCleanArea(20);
+    }
+    await this.setProperty(this.state.ONBOARD_WETNESS_LEVEL !== undefined ? 'ONBOARD_WETNESS_LEVEL' : 'WETNESS_LEVEL', value);
+  }
+
+  /** Mop washing frequency in m² (self-wash stations: second byte of the cleaning mode property). */
+  get selfCleanArea(): number | undefined {
+    const raw = this.state.CLEANING_MODE;
+    if (!this.hasSelfWashBase || raw === undefined) {
+      return undefined;
+    }
+    const area = (raw >> 8) & 0xff;
+    return area > 0 ? area : undefined;
+  }
+
+  async setSelfCleanArea(area: number): Promise<void> {
+    const raw = this.state.CLEANING_MODE;
+    if (!this.hasSelfWashBase || raw === undefined) {
+      throw new DreameError("Cet aspirateur n'a pas de station de lavage de la serpillière");
+    }
+    let value = Math.max(5, Math.min(35, Math.round(area)));
+    if ((this.wetnessLevel ?? 0) > 26 && value > 20) {
+      value = 20;
+    }
+    const next = (raw & ~0xff00) | (value << 8);
+    if (next !== raw) {
+      await this.setProperty('CLEANING_MODE', next);
+    }
+  }
+
   get isCharging(): boolean {
     return this.chargingStatus === ChargingStatus.CHARGING;
   }

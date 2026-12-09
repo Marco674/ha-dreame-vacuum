@@ -34,8 +34,25 @@ const MOP_MODE_TAGS: Partial<Record<CleaningMode, number[]>> = {
   [CleaningMode.MOPPING_AFTER_SWEEPING]: [TAG.DEEP_CLEAN, TAG.VACUUM, TAG.MOP],
 };
 
+/** Mop intensities shown under « Laver » in the Home app (mode id, label, intensity tag, preset index). */
+const MOP_INTENSITIES = [
+  { mode: 13, label: 'Serpillière – Faible', tag: TAG.QUIET, preset: 0 },
+  { mode: 10, label: 'Serpillière – Moyenne', tag: TAG.AUTO, preset: 1 },
+  { mode: 14, label: 'Serpillière – Forte', tag: TAG.MAX, preset: 2 },
+];
+
+/** Default mop humidity (1..32) for the three Home app mop intensities. */
+export const DEFAULT_MOP_HUMIDITY = [6, 16, 26];
+
+/** Capabilities remembered between restarts, they shape the Matter mode list. */
+export interface CleanModeCapabilities {
+  cleaningModes: CleaningMode[];
+  /** The robot has the 1..32 mop humidity setting. */
+  mopHumidity: boolean;
+}
+
 /** Matter clean modes for the cleaning modes a robot supports (empty list = vacuum only). */
-function cleanModesFor(cleaningModes: CleaningMode[]) {
+function cleanModesFor({ cleaningModes, mopHumidity }: CleanModeCapabilities) {
   const vacuumLabel = (i: number) => (cleaningModes.length ? `Aspiration – ${SUCTION_LEVELS[i]}` : SUCTION_LEVELS[i]);
   const modes: { label: string; mode: number; modeTags: { value: number }[] }[] = SUCTION_LEVELS.map((_, i) => ({
     label: vacuumLabel(i),
@@ -44,6 +61,13 @@ function cleanModesFor(cleaningModes: CleaningMode[]) {
   }));
   for (const m of cleaningModes) {
     const id = MOP_MODE_ID[m];
+    if (m === CleaningMode.MOPPING && mopHumidity) {
+      // One mode per mop intensity: Home shows them as Quiet / Automatic / Max under « Laver »
+      for (const i of MOP_INTENSITIES) {
+        modes.push({ label: i.label, mode: i.mode, modeTags: [{ value: TAG.MOP }, { value: i.tag }] });
+      }
+      continue;
+    }
     if (id) {
       modes.push({ label: CLEANING_MODE_NAMES[m], mode: id, modeTags: MOP_MODE_TAGS[m]!.map((value) => ({ value })) });
     }
@@ -54,6 +78,7 @@ function cleanModesFor(cleaningModes: CleaningMode[]) {
 /** What is remembered between restarts (Matter accessory context). */
 export interface MatterVacuumContext {
   cleaningModes?: CleaningMode[];
+  mopHumidity?: boolean;
 }
 
 /** Matter RVC operational states. */
@@ -95,7 +120,8 @@ export class MatterVacuum {
   private hadTask = false;
   private lastError = 0;
   /** Cleaning modes the accessory was registered with (from the cache, refined once the robot answers). */
-  private cleaningModes: CleaningMode[];
+  private caps: CleanModeCapabilities;
+  private readonly mopHumidityPresets: number[];
 
   constructor(
     private readonly api: API,
@@ -105,7 +131,15 @@ export class MatterVacuum {
     cached?: MatterVacuumContext,
   ) {
     this.uuid = uuid;
-    this.cleaningModes = Array.isArray(cached?.cleaningModes) ? cached!.cleaningModes : [];
+    this.caps = {
+      cleaningModes: Array.isArray(cached?.cleaningModes) ? cached!.cleaningModes : [],
+      mopHumidity: Boolean(cached?.mopHumidity),
+    };
+    const presets = [cfg.mopHumidityLow, cfg.mopHumidityMedium, cfg.mopHumidityHigh];
+    this.mopHumidityPresets = DEFAULT_MOP_HUMIDITY.map((d, i) => {
+      const v = Number(presets[i]);
+      return Number.isFinite(v) && v >= 1 && v <= 32 ? Math.round(v) : d;
+    });
     // Several floors only when the import found more than one map and rooms carry their map
     const configuredMaps = (cfg.maps ?? []).filter((m) => Number.isInteger(Number(m?.id)));
     const multiFloor = configuredMaps.length > 1;
@@ -132,7 +166,7 @@ export class MatterVacuum {
         ],
         currentMode: RUN_MODE.IDLE,
       },
-      rvcCleanMode: { supportedModes: cleanModesFor(this.cleaningModes), currentMode: 2 },
+      rvcCleanMode: { supportedModes: cleanModesFor(this.caps), currentMode: 2 },
       rvcOperationalState: {
         operationalStateList: [
           { operationalStateId: OP.STOPPED },
@@ -179,7 +213,7 @@ export class MatterVacuum {
       serialNumber: String(this.cfg.deviceId ?? this.cfg.ip ?? this.uuid.slice(0, 8)).slice(0, 32),
       manufacturer: 'Dreame',
       model: 'Robot Vacuum',
-      context: { cleaningModes: this.cleaningModes } satisfies MatterVacuumContext,
+      context: { cleaningModes: this.caps.cleaningModes, mopHumidity: this.caps.mopHumidity } satisfies MatterVacuumContext,
       clusters,
       handlers: {
         rvcRunMode: {
@@ -266,6 +300,14 @@ export class MatterVacuum {
       await device.setSuctionLevel(level);
       return;
     }
+    const intensity = MOP_INTENSITIES.find((i) => i.mode === mode);
+    if (intensity && this.caps.mopHumidity) {
+      const humidity = this.mopHumidityPresets[intensity.preset];
+      this.log.info(`[${this.cfg.name}] Mode : Serpillière, humidité ${humidity}/32`);
+      await device.setCleaningMode(CleaningMode.MOPPING);
+      await device.setWetnessLevel(humidity);
+      return;
+    }
     const cleaningMode = (Object.keys(MOP_MODE_ID).map(Number) as CleaningMode[]).find((m) => MOP_MODE_ID[m] === mode);
     if (cleaningMode === undefined) {
       throw new this.api.matter!.status.ConstraintError(`Mode inconnu : ${mode}`);
@@ -277,7 +319,18 @@ export class MatterVacuum {
   /** Current Matter clean mode id from the robot state. */
   private currentCleanMode(d: DreameVacuumDevice): number | undefined {
     const m = d.cleaningMode;
-    if (m !== undefined && m !== CleaningMode.SWEEPING && MOP_MODE_ID[m] && this.cleaningModes.includes(m)) {
+    if (m === CleaningMode.MOPPING && this.caps.mopHumidity && this.caps.cleaningModes.includes(m)) {
+      // Nearest preset to the current humidity
+      const w = d.wetnessLevel ?? this.mopHumidityPresets[1];
+      let best = MOP_INTENSITIES[1];
+      for (const i of MOP_INTENSITIES) {
+        if (Math.abs(this.mopHumidityPresets[i.preset] - w) < Math.abs(this.mopHumidityPresets[best.preset] - w)) {
+          best = i;
+        }
+      }
+      return best.mode;
+    }
+    if (m !== undefined && m !== CleaningMode.SWEEPING && MOP_MODE_ID[m] && this.caps.cleaningModes.includes(m)) {
       return MOP_MODE_ID[m];
     }
     if (d.suctionLevel !== undefined && d.suctionLevel >= 0 && d.suctionLevel <= 3) {
@@ -288,24 +341,28 @@ export class MatterVacuum {
 
   /** Once the robot answered, publish the cleaning modes it really supports. */
   private async syncCleaningModes(d: DreameVacuumDevice): Promise<void> {
-    const detected = d.supportedCleaningModes;
-    if (JSON.stringify(detected) === JSON.stringify(this.cleaningModes)) {
+    const detected: CleanModeCapabilities = {
+      cleaningModes: d.supportedCleaningModes,
+      mopHumidity: d.wetnessLevel !== undefined && d.supportedCleaningModes.includes(CleaningMode.MOPPING),
+    };
+    if (JSON.stringify(detected) === JSON.stringify(this.caps)) {
       return;
     }
-    const previous = this.cleaningModes;
-    this.cleaningModes = detected;
-    const names = detected.map((m) => CLEANING_MODE_NAMES[m]).join(', ') || 'aspiration seule';
+    const previous = this.caps;
+    this.caps = detected;
+    const names = (detected.cleaningModes.map((m) => CLEANING_MODE_NAMES[m]).join(', ') || 'aspiration seule') +
+      (detected.mopHumidity ? ' (3 intensités de serpillière)' : '');
     try {
       await this.api.matter!.updateAccessoryState(this.uuid, 'rvcCleanMode', { supportedModes: cleanModesFor(detected) });
       this.log.info(`[${this.cfg.name}] Modes de nettoyage disponibles : ${names}`);
     } catch (err) {
       this.log.info(`[${this.cfg.name}] Modes de nettoyage détectés (${names}) : ils apparaîtront dans Maison après un redémarrage de Homebridge.`);
       this.log.debug(`[${this.cfg.name}] Mise à jour des modes refusée :`, (err as Error).message);
-      this.cleaningModes = previous;
+      this.caps = previous;
     }
     // Remember them for the next start
     try {
-      await this.api.matter!.updatePlatformAccessories([{ ...this.build(), context: { cleaningModes: detected } }]);
+      await this.api.matter!.updatePlatformAccessories([{ ...this.build(), context: { ...detected } }]);
     } catch (err) {
       this.log.debug(`[${this.cfg.name}] Sauvegarde des modes impossible :`, (err as Error).message);
     }

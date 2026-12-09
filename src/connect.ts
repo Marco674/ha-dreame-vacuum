@@ -34,6 +34,10 @@ export interface DeviceConfig {
   offAction?: 'dock' | 'pause' | 'stop';
   /** 'matter' (native vacuum in the Home app, default) or 'classic' (HomeKit fan + switches). */
   homekitType?: 'matter' | 'classic';
+  /** Mop humidity (1..32) used for the low / medium / high mop intensities of the Home app. */
+  mopHumidityLow?: number;
+  mopHumidityMedium?: number;
+  mopHumidityHigh?: number;
   showDockSwitch?: boolean;
   showPauseSwitch?: boolean;
   showLocateSwitch?: boolean;

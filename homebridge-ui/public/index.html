@@ -9,7 +9,8 @@
   .dv-robot { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center;
     background: rgba(45,108,223,.12); color: #2d6cdf; }
   .dv-title { font-weight: 600; font-size: 1.05rem; }
-  .dv-sub { font-size: .82rem; opacity: .7; word-break: break-all; }
+  .dv-sub { font-size: .82rem; opacity: .7; overflow-wrap: anywhere; }
+  .dv-msg .form-text { color: inherit; opacity: .7; }
   .dv-grow { flex: 1 1 200px; min-width: 0; }
   .dv-actions { display: flex; gap: 6px; flex-wrap: wrap; }
   .dv-result { margin-top: 10px; font-size: .88rem; }
@@ -246,11 +247,13 @@
         '<div class="dv-actions">' +
         '<button type="button" class="btn btn-sm btn-outline-primary" data-test="' + i + '">Tester</button>' +
         (conn !== 'local' ? '<button type="button" class="btn btn-sm btn-outline-primary" data-maps="' + i + '">Importer les pièces</button>' : '') +
+        '<button type="button" class="btn btn-sm btn-outline-primary" data-mop="' + i + '">Lavage</button>' +
         '<button type="button" class="btn btn-sm btn-primary" data-edit="' + i + '">Réglages</button>' +
         '<button type="button" class="btn btn-sm btn-outline-danger" data-del="' + i + '" aria-label="Supprimer">Supprimer</button>' +
         '</div></div><div class="dv-result" id="result-' + i + '"></div></div>';
     }).join('');
     list.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', () => testDevice(Number(b.dataset.test))));
+    list.querySelectorAll('[data-mop]').forEach((b) => b.addEventListener('click', () => mopPanel(Number(b.dataset.mop))));
     list.querySelectorAll('[data-maps]').forEach((b) => b.addEventListener('click', () => importRooms(Number(b.dataset.maps))));
     list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editDevice(Number(b.dataset.edit))));
     list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
@@ -293,6 +296,54 @@
     target.innerHTML = '<span class="dv-muted">Connexion en cours…</span>';
     try {
       renderTest(target, await homebridge.request('/test', block.devices[i]));
+    } catch (err) {
+      renderError(target, err);
+    }
+  }
+
+  // ---------- mop humidity / washing frequency (applied to the robot right away) ----------
+  function renderMop(i, m) {
+    const target = $('#result-' + i);
+    if (m.wetness === undefined && m.area === undefined) {
+      target.innerHTML = '<div class="dv-msg dv-warn">Cet aspirateur n\'a ni réglage d\'humidité de la serpillière, ni station de lavage.</div>';
+      return;
+    }
+    target.innerHTML = '<div class="dv-msg dv-ok"><strong>Lavage</strong> <span class="dv-sub">(réglages enregistrés dans le robot, comme dans l\'app Dreame)</span>' +
+      (m.wetness !== undefined
+        ? '<div class="mt-2"><label class="form-label mb-1" for="mop-w-' + i + '">Humidité de la serpillière : <strong id="mop-wv-' + i + '">' + m.wetness + '</strong>/32 <span class="dv-sub">(32 = le plus humide)</span></label>' +
+          '<input type="range" class="form-range" min="1" max="32" step="1" id="mop-w-' + i + '" value="' + m.wetness + '"></div>'
+        : '') +
+      (m.area !== undefined
+        ? '<div class="mt-2"><label class="form-label mb-1" for="mop-a-' + i + '">Laver la serpillière tous les</label>' +
+          '<div class="input-group" style="max-width:220px"><input type="number" class="form-control" min="5" max="35" step="1" id="mop-a-' + i + '" value="' + m.area + '"><span class="input-group-text">m²</span></div>' +
+          '<div class="form-text">Au-dessus de 26 d\'humidité, le robot limite cette valeur à 20 m².</div></div>'
+        : '') +
+      '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="mop-apply-' + i + '">Appliquer au robot</button></div></div>';
+    const w = $('#mop-w-' + i);
+    if (w) w.addEventListener('input', () => { $('#mop-wv-' + i).textContent = w.value; });
+    $('#mop-apply-' + i).addEventListener('click', async () => {
+      const payload = { device: block.devices[i] };
+      if (w) payload.wetness = Number(w.value);
+      const a = $('#mop-a-' + i);
+      if (a) payload.area = Number(a.value);
+      homebridge.showSpinner();
+      try {
+        const updated = await homebridge.request('/mop', payload);
+        renderMop(i, updated);
+        homebridge.toast.success('Humidité ' + (updated.wetness ?? '–') + '/32' + (updated.area !== undefined ? ', lavage tous les ' + updated.area + ' m²' : '') + '.', 'Lavage réglé');
+      } catch (err) {
+        renderError($('#result-' + i), err);
+      } finally {
+        homebridge.hideSpinner();
+      }
+    });
+  }
+
+  async function mopPanel(i) {
+    const target = $('#result-' + i);
+    target.innerHTML = '<span class="dv-muted">Lecture des réglages de lavage…</span>';
+    try {
+      renderMop(i, await homebridge.request('/mop', { device: block.devices[i] }));
     } catch (err) {
       renderError(target, err);
     }
@@ -491,6 +542,9 @@
           { title: 'Classique : ventilateur + interrupteurs', enum: ['classic'] },
         ],
       },
+      mopHumidityLow: { title: 'Serpillière « Faible » (Silencieux dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 6, condition: { functionBody: 'return model.homekitType !== "classic";' } },
+      mopHumidityMedium: { title: 'Serpillière « Moyenne » (Automatique dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 16, condition: { functionBody: 'return model.homekitType !== "classic";' } },
+      mopHumidityHigh: { title: 'Serpillière « Forte » (Max dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 26, condition: { functionBody: 'return model.homekitType !== "classic";' } },
       offAction: {
         title: 'Quand on éteint l\'aspirateur dans Maison', type: 'string', default: 'dock', required: true,
         oneOf: [{ title: 'Retour à la base', enum: ['dock'] }, { title: 'Pause', enum: ['pause'] }, { title: 'Arrêt sur place', enum: ['stop'] }],
@@ -544,6 +598,12 @@
       condition: { functionBody: 'return Array.isArray(model.maps) && model.maps.length > 1;' },
       description: 'Remplis par l\'import des pièces. Tu peux renommer les étages : ces noms apparaissent dans l\'app Maison.',
       items: [{ key: 'maps', type: 'array', notitle: true, items: [{ type: 'flex', 'flex-flow': 'row wrap', items: ['maps[].id', 'maps[].name'] }] }],
+    },
+    {
+      type: 'fieldset', title: 'Intensités de lavage dans Maison', expandable: true, expanded: false,
+      condition: { functionBody: 'return model.homekitType !== "classic";' },
+      description: 'Maison propose 3 intensités sous « Laver ». Choisis l\'humidité de la serpillière (1 à 32, 32 = le plus humide) utilisée pour chacune. Le réglage exact et la fréquence de lavage en m² se font avec le bouton « Lavage » de la liste des aspirateurs.',
+      items: [{ type: 'flex', 'flex-flow': 'row wrap', items: [{ key: 'mopHumidityLow', type: 'number' }, { key: 'mopHumidityMedium', type: 'number' }, { key: 'mopHumidityHigh', type: 'number' }] }],
     },
     { type: 'fieldset', title: 'Avancé', expandable: true, expanded: false, items: ['pollInterval'] },
   ];

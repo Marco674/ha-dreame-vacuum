@@ -15,6 +15,8 @@ export const PROP = {
   SELF_WASH_BASE_STATUS: { siid: 4, piid: 25 },
   DUST_COLLECTION: { siid: 15, piid: 3 },
   AUTO_EMPTY_STATUS: { siid: 15, piid: 5 },
+  WETNESS_LEVEL: { siid: 28, piid: 1 },
+  ONBOARD_WETNESS_LEVEL: { siid: 4, piid: 105 },
   MAIN_BRUSH_LEFT: { siid: 9, piid: 2 },
   SIDE_BRUSH_LEFT: { siid: 10, piid: 2 },
   FILTER_LEFT: { siid: 11, piid: 1 },

@@ -306,6 +306,30 @@
                   }
                 }
               }
+            },
+            "mopHumidityLow": {
+              "title": "Humidité serpillière « Faible »",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32,
+              "placeholder": 6,
+              "description": "Humidité (1 à 32) utilisée pour cette intensité de lavage dans l'app Maison."
+            },
+            "mopHumidityMedium": {
+              "title": "Humidité serpillière « Moyenne »",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32,
+              "placeholder": 16,
+              "description": "Humidité (1 à 32) utilisée pour cette intensité de lavage dans l'app Maison."
+            },
+            "mopHumidityHigh": {
+              "title": "Humidité serpillière « Forte »",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32,
+              "placeholder": 26,
+              "description": "Humidité (1 à 32) utilisée pour cette intensité de lavage dans l'app Maison."
             }
           }
         }
