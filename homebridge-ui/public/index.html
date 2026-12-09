@@ -47,13 +47,18 @@
 <section id="view-list">
   <div id="device-list"></div>
   <button type="button" class="btn btn-primary" id="btn-add">+ Ajouter un aspirateur</button>
+  <div id="bridge-banner" class="dv-card mt-3 mb-0 dv-hidden">
+    <div class="dv-msg dv-warn" style="word-break:normal">
+      <strong>Matter n'est pas encore activé pour ce plugin.</strong>
+      Le plugin doit tourner dans son propre bridge Homebridge, avec Matter pour l'aspirateur et sans HomeKit classique. Ton bridge principal ne change pas.
+      <div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="btn-bridge">Activer</button></div>
+    </div>
+  </div>
   <details class="dv-card mt-3 mb-0">
-    <summary class="dv-title" style="cursor:pointer">Afficher un vrai aspirateur dans l'app Maison (Matter)</summary>
+    <summary class="dv-title" style="cursor:pointer">Ajouter l'aspirateur dans l'app Maison</summary>
     <div class="dv-sub mt-2" style="opacity:.85;word-break:normal">
-      Apple ne propose les aspirateurs robots dans Maison que via Matter (iOS 18.4 ou plus récent). Il faut Homebridge 2 avec Matter activé : ajoute ce bloc dans la section <code>bridge</code> de la config JSON (Homebridge UI → Config JSON) puis redémarre Homebridge :
-      <pre class="mt-2 mb-2" style="white-space:pre-wrap">"matter": { "externalsOnly": true, "enabled": false }</pre>
-      Ce réglage publie uniquement l'aspirateur en Matter (le reste de ton bridge ne change pas). Si Matter est déjà activé sur ton bridge, il n'y a rien à faire.
-      Au démarrage, le code d'appairage de l'aspirateur s'affiche dans les logs de Homebridge : dans Maison, « Ajouter un accessoire » → « Plus d'options » → saisis ce code.
+      L'aspirateur est publié en Matter (iOS 18.4 ou plus récent, Homebridge 2). Le plugin tourne dans son propre bridge : HomeKit classique y est désactivé et seul l'aspirateur est publié en Matter. Ce bridge est configuré automatiquement quand tu enregistres ces réglages.
+      Après un redémarrage de Homebridge, le code d'appairage de l'aspirateur s'affiche dans les logs : dans Maison, « Ajouter un accessoire » → « Plus d'options » → saisis ce code.
     </div>
   </details>
 </section>
@@ -151,7 +156,32 @@
   block.platform = block.platform || 'DreameRobotVacuum';
   block.devices = Array.isArray(block.devices) ? block.devices : [];
 
+  // The plugin runs in its own child bridge: Matter for the vacuum only, HomeKit (HAP) off
+  // unless a vacuum uses the classic fan + switches mode.
+  function randomMac() {
+    const hex = () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase();
+    return ['0E', hex(), hex(), hex(), hex(), hex()].join(':');
+  }
+  function hasChildBridge() {
+    return Boolean(block._bridge && block._bridge.username && block._bridge.matter);
+  }
+  function ensureChildBridge() {
+    const bridge = block._bridge && typeof block._bridge === 'object' ? block._bridge : {};
+    if (!bridge.username) bridge.username = randomMac();
+    if (!bridge.port) bridge.port = 52100 + Math.floor(Math.random() * 800);
+    if (!bridge.name) bridge.name = 'Dreame Robot Vacuum';
+    if (!bridge.matter || typeof bridge.matter !== 'object') bridge.matter = { externalsOnly: true, enabled: false };
+    const classic = block.devices.some((d) => d.homekitType === 'classic');
+    bridge.hap = Object.assign({}, typeof bridge.hap === 'object' ? bridge.hap : {}, { enabled: classic });
+    block._bridge = bridge;
+    updateBridgeBanner();
+  }
+  function updateBridgeBanner() {
+    $('#bridge-banner').classList.toggle('dv-hidden', hasChildBridge());
+  }
+
   async function persist(message) {
+    ensureChildBridge();
     await homebridge.updatePluginConfig(pluginConfig);
     if (typeof homebridge.savePluginConfig === 'function') {
       await homebridge.savePluginConfig();
@@ -160,6 +190,8 @@
       homebridge.toast.info(message + ' Clique sur « Enregistrer » pour valider.');
     }
   }
+
+  $('#btn-bridge').addEventListener('click', () => persist('Bridge Matter du plugin activé.'));
 
   // ---------- navigation ----------
   const views = ['list', 'type', 'cloud', 'local', 'edit'];
@@ -173,6 +205,7 @@
     }
     if (name === 'list') {
       renderList();
+      updateBridgeBanner();
     }
     window.scrollTo(0, 0);
   }

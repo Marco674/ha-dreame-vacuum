@@ -27,19 +27,27 @@ L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou pl
 - **Batterie** et **erreurs** (robot coincé, bac à poussière plein ou absent, réservoir vide…).
 - **Identifier** fait sonner le robot (« localiser »).
 
-Apple n'accepte les aspirateurs que via **Matter** : il faut **Homebridge 2** avec Matter activé. Le plus simple, sans rien changer au reste du bridge, est d'ajouter ceci dans la section `bridge` de `config.json` :
+Apple n'accepte les aspirateurs que via **Matter** : il faut **Homebridge 2**. Le plugin tourne dans **son propre bridge** (bridge enfant), avec Matter limité à l'aspirateur et **sans HomeKit classique (HAP)**. Ton bridge principal ne change pas.
+
+Ce bridge est configuré automatiquement quand tu enregistres les réglages du plugin dans Homebridge UI (bouton **Activer** si le bandeau l'indique). Sans Homebridge UI, ajoute ce bloc dans la configuration de la plateforme `DreameRobotVacuum` :
 
 ```json
-"matter": { "externalsOnly": true, "enabled": false }
+"_bridge": {
+  "username": "0E:12:34:56:78:9A",
+  "port": 52300,
+  "name": "Dreame Robot Vacuum",
+  "hap": { "enabled": false },
+  "matter": { "externalsOnly": true, "enabled": false }
+}
 ```
 
 Au redémarrage, Homebridge publie l'aspirateur comme un appareil Matter indépendant et affiche son **code d'appairage** dans les logs. Dans Maison : « Ajouter un accessoire » → « Plus d'options » → saisir le code.
 
-Si Matter n'est pas activé, le plugin bascule automatiquement en mode classique et l'indique dans les logs.
+Si Matter n'est pas activé, l'aspirateur n'est pas publié et les logs expliquent quoi faire (plus de repli automatique sur HomeKit classique).
 
 ### Mode classique (`"homekitType": "classic"`)
 
-L'ancien affichage, pour Homebridge 1.x ou sans Matter : un **ventilateur** (allumé = nettoyage, vitesse = puissance), la batterie, des interrupteurs (retour base, localiser, pause, une pièce par interrupteur), l'entretien des consommables et des capteurs optionnels.
+L'ancien affichage, uniquement si tu le choisis (Homebridge 1.x par exemple) ; l'écran de réglages réactive alors HomeKit (HAP) sur le bridge du plugin : un **ventilateur** (allumé = nettoyage, vitesse = puissance), la batterie, des interrupteurs (retour base, localiser, pause, une pièce par interrupteur), l'entretien des consommables et des capteurs optionnels.
 
 ## Configuration
 

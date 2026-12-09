@@ -63,12 +63,21 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
           void this.startDevice(cfg, (device) => vacuum.attach(device));
           continue;
         }
-        this.log.warn(
-          `[${cfg.name}] Matter n'est pas activé sur ce bridge Homebridge : l'aspirateur est exposé en mode classique (ventilateur + interrupteurs). ` +
-            'Pour avoir un vrai aspirateur dans Maison, active Matter (Homebridge 2 : Réglages → Matter) puis redémarre.',
+        this.log.error(
+          `[${cfg.name}] Matter n'est pas activé pour ce plugin : l'aspirateur n'est pas publié. ` +
+            'Ouvre les réglages du plugin dans Homebridge UI et clique sur « Enregistrer » : le plugin se met alors dans son propre bridge ' +
+            "avec Matter activé (aspirateur seul, sans HomeKit classique). Redémarre ensuite Homebridge. " +
+            'Pour l\'ancien affichage ventilateur + interrupteurs, choisis plutôt « Classique » dans les réglages.',
         );
+        continue;
       }
 
+      if (typeof this.api.isHapEnabled === 'function' && !this.api.isHapEnabled()) {
+        this.log.error(
+          `[${cfg.name}] Mode classique choisi, mais HomeKit (HAP) est désactivé pour ce bridge : réenregistre les réglages du plugin dans Homebridge UI pour le réactiver.`,
+        );
+        continue;
+      }
       const uuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:${key}`);
       usedHap.add(uuid);
       let accessory = this.cached.get(uuid);

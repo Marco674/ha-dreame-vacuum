@@ -1,7 +1,7 @@
 {
   "name": "homebridge-dreame-robot-vacuum",
   "displayName": "Dreame Robot Vacuum",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Homebridge plugin for Dreame / MOVA / Trouver robot vacuums (local miIO, Xiaomi cloud, Dreamehome cloud). Port of the Tasshack/dreame-vacuum Home Assistant integration.",
   "license": "MIT",
   "repository": {
