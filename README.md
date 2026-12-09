@@ -19,7 +19,7 @@ Portage en TypeScript de la partie « contrôle » de l'intégration Home Assist
 L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou plus récent) :
 
 - **Démarrer / pause / reprendre / retour à la base**, avec l'état réel (nettoyage, en pause, retour, en charge, sur la base, erreur).
-- **Pièces** : celles que tu déclares dans la config apparaissent dans Maison ; tu choisis lesquelles nettoyer avant de lancer.
+- **Pièces et étages** : importées depuis la carte du robot (ou saisies à la main), elles apparaissent dans Maison ; tu choisis lesquelles nettoyer avant de lancer. Si le robot a plusieurs cartes (étages), chaque étage apparaît avec ses pièces ; un lancement ne peut concerner que les pièces d'un seul étage.
 - **Modes de nettoyage** : aspiration (Silencieux, Standard, Fort, Turbo) et, si ton robot a une serpillière, « Serpillière », « Aspiration + serpillière » et « Serpillière après aspiration ». Le plugin détecte tout seul les modes que ton robot accepte :
   - robot avec station qui relève la serpillière (L10s Ultra, L20, X30, X40…) : les 4 modes ;
   - robot avec station de lavage sans relevage : serpillière, ou aspiration + serpillière (pour aspirer seul, retire la serpillière) ;
@@ -76,9 +76,11 @@ Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son
 
 Si le compte contient plusieurs aspirateurs, les `did` sont listés dans les logs au démarrage : renseignez `deviceId`.
 
-### Trouver les ID de pièces (`segmentId`)
+### Pièces
 
-Les pièces sont numérotées 1, 2, 3… sur la carte du robot, dans l'ordre où l'app les a créées. Le plus simple : essayer un interrupteur et regarder quelle pièce part. (Dans Home Assistant avec l'intégration d'origine, ils sont visibles dans les attributs de l'entité `vacuum`.)
+Dans les réglages du plugin, le bouton **Importer les pièces** lit les cartes enregistrées sur le robot et propose leurs pièces (noms et numéros), étage par étage. **Utiliser ces pièces** remplace la liste ; le nombre de passages déjà réglé est conservé. Il faut une connexion cloud (Dreamehome, MOVAhome, Trouver ou Mi Home) : les cartes ne sont disponibles que par le cloud.
+
+À la main, chaque pièce a un numéro (`segmentId`) : 1, 2, 3… dans l'ordre où l'app Dreame les a créées.
 
 ## Limites par rapport à l'intégration Home Assistant
 

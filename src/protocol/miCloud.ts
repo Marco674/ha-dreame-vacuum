@@ -223,6 +223,27 @@ export class MiCloud {
     return json;
   }
 
+  /** Temporary download URL of a device file (map files, map list...). */
+  async getInterimFileUrl(objectName: string, model?: string): Promise<string> {
+    const pro = Boolean(model?.includes('xiaomi.vacuum.'));
+    let res = await this.call(`v2/home/get_interim_file_url${pro ? '_pro' : ''}`, { obj_name: objectName });
+    if (!res.result?.url && pro && res.code === -8) {
+      res = await this.call('v2/home/get_interim_file_url', { obj_name: objectName });
+    }
+    if (!res.result?.url) {
+      throw new DreameError(`Fichier introuvable dans le cloud Xiaomi (${JSON.stringify(res).slice(0, 150)})`);
+    }
+    return res.result.url as string;
+  }
+
+  async download(url: string): Promise<Buffer> {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) {
+      throw new DreameError(`Téléchargement impossible (HTTP ${res.status})`);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
   async getDevices(): Promise<MiCloudDevice[]> {
     const devices = new Map<string, MiCloudDevice>();
     const add = (list: MiCloudDevice[] | undefined) => {

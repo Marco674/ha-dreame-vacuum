@@ -298,6 +298,29 @@ export class DreameCloud {
     return undefined;
   }
 
+  /** Temporary download URL of a device file (map files, map list...). */
+  async getInterimFileUrl(did: string, model: string, objectName: string): Promise<string> {
+    const s = this.s;
+    const res = await this.call(`${s[18]}/${s[34]}/${s[48]}`, {
+      did,
+      [s[30]]: model,
+      [s[35]]: objectName,
+      [s[16]]: this.country,
+    });
+    if (typeof res?.data !== 'string' || !res.data) {
+      throw new DreameError(`Fichier introuvable dans le cloud (${JSON.stringify(res).slice(0, 150)})`);
+    }
+    return res.data;
+  }
+
+  async download(url: string): Promise<Buffer> {
+    const res = await fetch(url, { headers: { 'User-Agent': this.s[68] }, signal: AbortSignal.timeout(20000) });
+    if (!res.ok) {
+      throw new DreameError(`Téléchargement impossible (HTTP ${res.status})`);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
   sendCommandPath(bindDomain: string | undefined): string {
     const host = bindDomain ? `-${bindDomain.split('.')[0]}` : '';
     return `${this.s[32]}${host}/${this.s[22]}/${this.s[33]}`;

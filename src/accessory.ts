@@ -108,7 +108,7 @@ export class DreameVacuumAccessory {
       if (!room?.name || room.segmentId === undefined) {
         continue;
       }
-      const sw = this.service(S.Switch, room.name, `room-${room.segmentId}`);
+      const sw = this.service(S.Switch, room.name, room.mapId !== undefined ? `room-${room.mapId}-${room.segmentId}` : `room-${room.segmentId}`);
       sw.getCharacteristic(C.On).onSet((v) =>
         this.run(`nettoyage ${room.name}`, () =>
           v ? this.device.cleanSegments([Number(room.segmentId)], room.repeats ?? 1) : this.device.returnToBase(),

@@ -16,7 +16,7 @@ const withTimeout = (promise, ms, message) =>
 
 (async () => {
   const { HomebridgePluginUiServer, RequestError } = await import('@homebridge/plugin-ui-utils');
-  const { discoverDevices, createTransport } = dist('connect.js');
+  const { discoverDevices, createTransport, fetchMaps } = dist('connect.js');
   const { DreameVacuumDevice } = dist('device.js');
 
   class UiServer extends HomebridgePluginUiServer {
@@ -24,6 +24,7 @@ const withTimeout = (promise, ms, message) =>
       super();
       this.onRequest('/discover', (payload) => this.discover(payload));
       this.onRequest('/test', (payload) => this.test(payload));
+      this.onRequest('/maps', (payload) => this.maps(payload));
       this.ready();
     }
 
@@ -33,6 +34,15 @@ const withTimeout = (promise, ms, message) =>
         return { devices };
       } catch (err) {
         throw new RequestError(err.message || String(err), { step: 'discover' });
+      }
+    }
+
+    async maps(payload) {
+      try {
+        const maps = await withTimeout(fetchMaps(logger, payload || {}), 60000, 'Le cloud ne répond pas (délai dépassé)');
+        return { maps };
+      } catch (err) {
+        throw new RequestError(err.message || String(err), { step: 'maps' });
       }
     }
 

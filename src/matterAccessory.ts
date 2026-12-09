@@ -86,7 +86,9 @@ function matterError(code: number): number {
 export class MatterVacuum {
   readonly uuid: string;
   private device?: DreameVacuumDevice;
-  private readonly rooms: { id: number; name: string; repeats: number }[];
+  /** Rooms; `areaId` is the Matter id (segment id, or mapId * 1000 + segment id with several floors). */
+  private readonly rooms: { areaId: number; segmentId: number; mapId: number | null; name: string; repeats: number }[];
+  private readonly maps: { id: number; name: string }[];
   private selectedAreas: number[] = [];
   private lastPushed = new Map<string, string>();
   private hadTask = false;
@@ -103,11 +105,19 @@ export class MatterVacuum {
   ) {
     this.uuid = uuid;
     this.cleaningModes = Array.isArray(cached?.cleaningModes) ? cached!.cleaningModes : [];
+    // Several floors only when the import found more than one map and rooms carry their map
+    const configuredMaps = (cfg.maps ?? []).filter((m) => Number.isInteger(Number(m?.id)));
+    const multiFloor = configuredMaps.length > 1;
+    this.maps = multiFloor ? configuredMaps.map((m, i) => ({ id: Number(m.id), name: String(m.name || `Étage ${i + 1}`).slice(0, 64) })) : [];
     const seen = new Set<number>();
     this.rooms = (cfg.rooms ?? [])
       .filter((r) => r?.name && Number(r.segmentId) > 0)
-      .map((r) => ({ id: Number(r.segmentId), name: String(r.name), repeats: r.repeats ?? 1 }))
-      .filter((r) => !seen.has(r.id) && seen.add(r.id));
+      .map((r) => {
+        const mapId = multiFloor && this.maps.some((m) => m.id === Number(r.mapId)) ? Number(r.mapId) : null;
+        const segmentId = Number(r.segmentId);
+        return { areaId: mapId !== null ? mapId * 1000 + segmentId : segmentId, segmentId, mapId, name: String(r.name), repeats: r.repeats ?? 1 };
+      })
+      .filter((r) => (!multiFloor || r.mapId !== null) && !seen.has(r.areaId) && seen.add(r.areaId));
   }
 
   /** The accessory description handed to Homebridge (registered again at every start). */
@@ -149,9 +159,10 @@ export class MatterVacuum {
     };
     if (this.rooms.length) {
       clusters.serviceArea = {
+        ...(this.maps.length ? { supportedMaps: this.maps.map((m) => ({ mapId: m.id, name: m.name })) } : {}),
         supportedAreas: this.rooms.map((r) => ({
-          areaId: r.id,
-          mapId: null,
+          areaId: r.areaId,
+          mapId: r.mapId,
           areaInfo: { locationInfo: { locationName: r.name.slice(0, 128), floorNumber: null, areaType: null }, landmarkInfo: null },
         })),
         selectedAreas: [],
@@ -199,9 +210,17 @@ export class MatterVacuum {
         },
         serviceArea: {
           selectAreas: (req) => {
-            this.selectedAreas = [...(req.newAreas ?? [])];
-            const names = this.selectedAreas.map((id) => this.rooms.find((r) => r.id === id)?.name ?? id);
+            const areas = [...(req.newAreas ?? [])];
+            const floors = new Set(areas.map((id) => this.rooms.find((r) => r.areaId === id)?.mapId ?? null));
+            if (floors.size > 1) {
+              // The robot cleans one map at a time: SelectAreasStatus.InvalidSet
+              this.log.warn(`[${this.cfg.name}] Les pièces choisies sont sur plusieurs étages : choisis les pièces d'un seul étage.`);
+              return { status: 3, statusText: 'Pièces sur plusieurs étages' };
+            }
+            this.selectedAreas = areas;
+            const names = areas.map((id) => this.rooms.find((r) => r.areaId === id)?.name ?? id);
             this.log.info(`[${this.cfg.name}] Pièces sélectionnées : ${names.join(', ') || 'toutes'}`);
+            return undefined;
           },
         },
         identify: {
@@ -294,11 +313,12 @@ export class MatterVacuum {
   private async changeRunMode(mode: number): Promise<void> {
     const device = this.ready();
     if (mode === RUN_MODE.CLEANING) {
-      const rooms = this.selectedAreas.filter((id) => this.rooms.some((r) => r.id === id));
+      const rooms = this.selectedAreas.map((id) => this.rooms.find((r) => r.areaId === id)).filter((r) => r !== undefined);
       if (rooms.length) {
-        const repeats = Math.max(...rooms.map((id) => this.rooms.find((r) => r.id === id)!.repeats));
-        this.log.info(`[${this.cfg.name}] Nettoyage des pièces : ${rooms.map((id) => this.rooms.find((r) => r.id === id)!.name).join(', ')}`);
-        await device.cleanSegments(rooms, repeats);
+        const repeats = Math.max(...rooms.map((r) => r.repeats));
+        const floor = rooms[0].mapId !== null ? this.maps.find((m) => m.id === rooms[0].mapId)?.name : undefined;
+        this.log.info(`[${this.cfg.name}] Nettoyage des pièces : ${rooms.map((r) => r.name).join(', ')}${floor ? ` (${floor})` : ''}`);
+        await device.cleanSegments(rooms.map((r) => r.segmentId), repeats);
       } else {
         this.log.info(`[${this.cfg.name}] Nettoyage complet`);
         await device.startOrResume();
@@ -390,8 +410,10 @@ export class MatterVacuum {
         this.selectedAreas = [];
         await this.push('serviceArea', { selectedAreas: [] });
       }
-      const current = d.activeSegments.length === 1 && d.isCleaning ? d.activeSegments[0] : null;
-      await this.push('serviceArea', { currentArea: this.rooms.some((r) => r.id === current) ? current : null });
+      // Current room: only known when a single room was started from the Home app
+      const selected = this.selectedAreas.map((id) => this.rooms.find((r) => r.areaId === id)).filter((r) => r !== undefined);
+      const current = d.activeSegments.length === 1 && d.isCleaning ? selected.find((r) => r.segmentId === d.activeSegments[0]) : undefined;
+      await this.push('serviceArea', { currentArea: current ? current.areaId : null });
     }
     this.hadTask = d.hasTask;
     if (d.error && d.error !== this.lastError) {

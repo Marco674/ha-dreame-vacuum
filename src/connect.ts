@@ -2,6 +2,8 @@ import { MiioTransport } from './protocol/miio';
 import { MiCloud, MiCloudTransport } from './protocol/miCloud';
 import { DreameAccountType, DreameCloud, DreameCloudTransport } from './protocol/dreameCloud';
 import type { DreameTransport, Logger } from './protocol/types';
+import { mapKeyFor } from './mapKeys';
+import { readSavedMaps, SavedMap } from './maps';
 
 export type ConnectionType = 'local' | 'xiaomi' | 'dreame' | 'mova' | 'trouver';
 
@@ -9,6 +11,13 @@ export interface RoomConfig {
   name: string;
   segmentId: number;
   repeats?: number;
+  /** Map (floor) the room belongs to, when the robot has several saved maps. */
+  mapId?: number;
+}
+
+export interface MapConfig {
+  id: number;
+  name: string;
 }
 
 export interface DeviceConfig {
@@ -32,6 +41,8 @@ export interface DeviceConfig {
   showErrorSensor?: boolean;
   showDockedSensor?: boolean;
   rooms?: RoomConfig[];
+  /** Saved maps (floors), filled by the room import. */
+  maps?: MapConfig[];
 }
 
 export interface DiscoveredDevice {
@@ -83,6 +94,30 @@ export async function discoverDevices(
   return list.sort((a, b) => Number(b.isVacuum) - Number(a.isVacuum));
 }
 
+/** Picks the configured vacuum in a cloud device list. */
+function pickDevice<T extends { did: string; name: string; model: string; mac?: string }>(log: Logger, cfg: DeviceConfig, list: T[], quiet = false): T {
+  const label = cfg.name ?? 'Aspirateur';
+  const vacuums = list.filter((d) => VACUUM_MODEL.test(d.model));
+  const found = cfg.deviceId
+    ? list.find((d) => d.did === String(cfg.deviceId) || d.mac?.toLowerCase() === String(cfg.deviceId).toLowerCase())
+    : vacuums.find((d) => d.name === cfg.name) ?? vacuums[0];
+  if (!found) {
+    throw new Error(
+      `Aucun aspirateur trouvé sur le compte. Appareils : ${list.map((d) => `${d.name} [${d.model}] did=${d.did}`).join(', ') || 'aucun'}`,
+    );
+  }
+  if (!quiet && !cfg.deviceId && vacuums.length > 1) {
+    log.warn(
+      `[${label}] Plusieurs aspirateurs sur le compte, "${found.name}" est utilisé. Choisis-le dans l'interface du plugin ou renseigne "deviceId" parmi : ` +
+        vacuums.map((d) => `${d.name}=${d.did}`).join(', '),
+    );
+  }
+  if (!quiet) {
+    log.info(`[${label}] Appareil cloud : ${found.name} (${found.model}, did ${found.did})`);
+  }
+  return found;
+}
+
 /** Builds the transport described by a device configuration. */
 export async function createTransport(log: Logger, cfg: DeviceConfig): Promise<{ transport: DreameTransport; model?: string }> {
   const connection = connectionOf(cfg);
@@ -98,25 +133,7 @@ export async function createTransport(log: Logger, cfg: DeviceConfig): Promise<{
 
   const { username, password } = requireCredentials(cfg);
 
-  const pick = <T extends { did: string; name: string; model: string; mac?: string }>(list: T[]): T => {
-    const vacuums = list.filter((d) => VACUUM_MODEL.test(d.model));
-    const found = cfg.deviceId
-      ? list.find((d) => d.did === String(cfg.deviceId) || d.mac?.toLowerCase() === String(cfg.deviceId).toLowerCase())
-      : vacuums.find((d) => d.name === cfg.name) ?? vacuums[0];
-    if (!found) {
-      throw new Error(
-        `Aucun aspirateur trouvé sur le compte. Appareils : ${list.map((d) => `${d.name} [${d.model}] did=${d.did}`).join(', ') || 'aucun'}`,
-      );
-    }
-    if (!cfg.deviceId && vacuums.length > 1) {
-      log.warn(
-        `[${label}] Plusieurs aspirateurs sur le compte, "${found.name}" est utilisé. Choisis-le dans l'interface du plugin ou renseigne "deviceId" parmi : ` +
-          vacuums.map((d) => `${d.name}=${d.did}`).join(', '),
-      );
-    }
-    log.info(`[${label}] Appareil cloud : ${found.name} (${found.model}, did ${found.did})`);
-    return found;
-  };
+  const pick = <T extends { did: string; name: string; model: string; mac?: string }>(list: T[]): T => pickDevice(log, cfg, list);
 
   if (connection === 'xiaomi') {
     const cloud = new MiCloud(log, username, password, country);
@@ -132,4 +149,46 @@ export async function createTransport(log: Logger, cfg: DeviceConfig): Promise<{
   const cloud = new DreameCloud(log, username, password, country, connection as DreameAccountType);
   const device = pick(await cloud.getDevices());
   return { transport: new DreameCloudTransport(cloud, device.did, device.bindDomain), model: device.model };
+}
+
+/**
+ * Reads the saved maps (floors) and rooms of the robot from its cloud account.
+ * Needs a cloud connection: the map files are only available through the cloud.
+ */
+export async function fetchMaps(log: Logger, cfg: DeviceConfig): Promise<SavedMap[]> {
+  const connection = connectionOf(cfg);
+  if (connection === 'local') {
+    throw new Error("L'import des pièces passe par le cloud : choisis une connexion Dreamehome, MOVAhome, Trouver ou Mi Home");
+  }
+  const { username, password } = requireCredentials(cfg);
+  const country = (cfg.country ?? 'eu').toLowerCase();
+  const mapListRequest = [{ did: 'map_list', siid: 6, piid: 8 }];
+  const readMapList = async (transport: DreameTransport): Promise<unknown> => {
+    const res = (await transport.send('get_properties', mapListRequest)) as { code?: number; value?: unknown }[] | null;
+    const item = Array.isArray(res) ? res[0] : undefined;
+    if (!item || item.code !== 0) {
+      throw new Error("Le robot n'a pas renvoyé sa liste de cartes");
+    }
+    return item.value;
+  };
+
+  if (connection === 'xiaomi') {
+    const cloud = new MiCloud(log, username, password, country);
+    const device = pickDevice(log, cfg, await cloud.getDevices(), true);
+    const mapList = await readMapList(new MiCloudTransport(cloud, device.did));
+    return readSavedMaps(
+      mapList,
+      { readFile: async (name) => (await cloud.download(await cloud.getInterimFileUrl(name, device.model))).toString('utf8') },
+      mapKeyFor(device.model),
+    );
+  }
+
+  const cloud = new DreameCloud(log, username, password, country, connection as DreameAccountType);
+  const device = pickDevice(log, cfg, await cloud.getDevices(), true);
+  const mapList = await readMapList(new DreameCloudTransport(cloud, device.did, device.bindDomain));
+  return readSavedMaps(
+    mapList,
+    { readFile: async (name) => (await cloud.download(await cloud.getInterimFileUrl(device.did, device.model, name))).toString('utf8') },
+    mapKeyFor(device.model),
+  );
 }

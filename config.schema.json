@@ -280,6 +280,29 @@
                     "minimum": 1,
                     "maximum": 3,
                     "default": 1
+                  },
+                  "mapId": {
+                    "title": "Étage (n° de carte)",
+                    "type": "integer",
+                    "description": "Seulement si le robot a plusieurs cartes (rempli par l'import des pièces)."
+                  }
+                }
+              }
+            },
+            "maps": {
+              "title": "Étages",
+              "type": "array",
+              "description": "Rempli par l'import des pièces quand le robot a plusieurs cartes.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "title": "N° de carte",
+                    "type": "integer"
+                  },
+                  "name": {
+                    "title": "Nom",
+                    "type": "string"
                   }
                 }
               }

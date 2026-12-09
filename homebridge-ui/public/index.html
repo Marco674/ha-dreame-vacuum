@@ -212,11 +212,13 @@
         '<div class="dv-sub"><span class="dv-pill">' + esc(CONNECTIONS[conn] || conn) + '</span><span class="dv-pill">' + (d.homekitType === 'classic' ? 'Classique' : 'Aspirateur Matter') + '</span>' + esc(describe(d)) + '</div></div>' +
         '<div class="dv-actions">' +
         '<button type="button" class="btn btn-sm btn-outline-primary" data-test="' + i + '">Tester</button>' +
+        (conn !== 'local' ? '<button type="button" class="btn btn-sm btn-outline-primary" data-maps="' + i + '">Importer les pièces</button>' : '') +
         '<button type="button" class="btn btn-sm btn-primary" data-edit="' + i + '">Réglages</button>' +
         '<button type="button" class="btn btn-sm btn-outline-danger" data-del="' + i + '" aria-label="Supprimer">Supprimer</button>' +
         '</div></div><div class="dv-result" id="result-' + i + '"></div></div>';
     }).join('');
     list.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', () => testDevice(Number(b.dataset.test))));
+    list.querySelectorAll('[data-maps]').forEach((b) => b.addEventListener('click', () => importRooms(Number(b.dataset.maps))));
     list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editDevice(Number(b.dataset.edit))));
     list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
       // window.confirm() is blocked inside the settings iframe: ask for a second click instead
@@ -261,6 +263,54 @@
     } catch (err) {
       renderError(target, err);
     }
+  }
+
+  // ---------- room import from the robot maps ----------
+  async function importRooms(i) {
+    const target = $('#result-' + i);
+    target.innerHTML = '<span class="dv-muted">Lecture des cartes du robot…</span>';
+    let maps;
+    try {
+      ({ maps } = await homebridge.request('/maps', block.devices[i]));
+    } catch (err) {
+      renderError(target, err);
+      return;
+    }
+    const total = maps.reduce((n, m) => n + m.rooms.length, 0);
+    if (!total) {
+      target.innerHTML = '<div class="dv-msg dv-warn">Aucune pièce sur les cartes du robot. Lance une cartographie dans l\'app Dreame, puis réessaie.</div>';
+      return;
+    }
+    target.innerHTML = '<div class="dv-msg dv-ok"><strong>' + total + ' pièce' + (total > 1 ? 's' : '') + ' trouvée' + (total > 1 ? 's' : '') +
+      (maps.length > 1 ? ' sur ' + maps.length + ' étages' : '') + '</strong>' +
+      maps.map((m) => '<div class="mt-2"><span class="dv-pill">' + esc(m.name) + (m.current ? ' · carte actuelle' : '') + '</span> ' +
+        (m.rooms.map((r) => esc(r.name) + ' <span class="dv-muted">(n° ' + r.id + ')</span>').join(', ') || '<span class="dv-muted">aucune pièce</span>') + '</div>').join('') +
+      '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="apply-rooms-' + i + '">Utiliser ces pièces</button> ' +
+      '<span class="dv-sub">Remplace la liste des pièces de cet aspirateur (le nombre de passages déjà réglé est conservé).</span></div></div>';
+    $('#apply-rooms-' + i).addEventListener('click', async () => {
+      const d = block.devices[i];
+      const multi = maps.length > 1;
+      const previous = Array.isArray(d.rooms) ? d.rooms : [];
+      d.rooms = [];
+      for (const m of maps) {
+        for (const r of m.rooms) {
+          // Rooms saved before floors existed belong to the robot's current map
+          const old = previous.find((p) => Number(p.segmentId) === r.id &&
+            (!multi || Number(p.mapId) === m.id || (p.mapId === undefined && m.current)));
+          const room = { name: r.name, segmentId: r.id };
+          if (multi) room.mapId = m.id;
+          if (old && old.repeats > 1) room.repeats = old.repeats;
+          d.rooms.push(room);
+        }
+      }
+      if (multi) {
+        d.maps = maps.map((m) => ({ id: m.id, name: m.name }));
+      } else {
+        delete d.maps;
+      }
+      await persist(d.rooms.length + ' pièces importées pour « ' + (d.name || 'Aspirateur') + ' ».');
+      renderList();
+    });
   }
 
   async function deleteDevice(i) {
@@ -419,6 +469,10 @@
       showDockedSensor: { title: 'Capteur « sur la base »', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
       showErrorSensor: { title: 'Capteur « erreur » (pour les notifications)', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
       pollInterval: { title: 'Actualisation (secondes)', type: 'integer', minimum: 5, placeholder: 10 },
+      maps: {
+        title: 'Étages', type: 'array',
+        items: { type: 'object', properties: { id: { title: 'N° de carte', type: 'integer' }, name: { title: 'Nom', type: 'string' } } },
+      },
       rooms: {
         title: 'Pièces', type: 'array',
         items: {
@@ -427,6 +481,7 @@
             name: { title: 'Nom', type: 'string' },
             segmentId: { title: 'N° de pièce', type: 'integer', minimum: 1 },
             repeats: { title: 'Passages', type: 'integer', default: 1, oneOf: [{ title: '1 passage', enum: [1] }, { title: '2 passages', enum: [2] }, { title: '3 passages', enum: [3] }] },
+            mapId: { title: 'Étage (n° de carte)', type: 'integer' },
           },
         },
       },
@@ -445,11 +500,17 @@
     },
     {
       type: 'fieldset', title: 'Pièces', expandable: true, expanded: true,
-      description: 'En mode Matter, ces pièces apparaissent dans l\'app Maison : tu choisis lesquelles nettoyer avant de lancer l\'aspirateur. En mode classique, chaque pièce devient un interrupteur. Les pièces sont numérotées 1, 2, 3… sur la carte, dans l\'ordre où l\'app Dreame les a créées : essaie un numéro et regarde quelle pièce part.',
+      description: 'Le plus simple : bouton « Importer les pièces » dans la liste des aspirateurs (connexion cloud). En mode Matter, ces pièces apparaissent dans l\'app Maison : tu choisis lesquelles nettoyer avant de lancer l\'aspirateur. En mode classique, chaque pièce devient un interrupteur. Les pièces sont numérotées 1, 2, 3… sur la carte, dans l\'ordre où l\'app Dreame les a créées : essaie un numéro et regarde quelle pièce part.',
       items: [{
         key: 'rooms', type: 'array', notitle: true, buttonText: 'Ajouter une pièce',
-        items: [{ type: 'flex', 'flex-flow': 'row wrap', items: ['rooms[].name', 'rooms[].segmentId', 'rooms[].repeats'] }],
+        items: [{ type: 'flex', 'flex-flow': 'row wrap', items: ['rooms[].name', 'rooms[].segmentId', 'rooms[].repeats', { key: 'rooms[].mapId', condition: { functionBody: 'return Array.isArray(model.maps) && model.maps.length > 1;' } }] }],
       }],
+    },
+    {
+      type: 'fieldset', title: 'Étages', expandable: true, expanded: false,
+      condition: { functionBody: 'return Array.isArray(model.maps) && model.maps.length > 1;' },
+      description: 'Remplis par l\'import des pièces. Tu peux renommer les étages : ces noms apparaissent dans l\'app Maison.',
+      items: [{ key: 'maps', type: 'array', notitle: true, items: [{ type: 'flex', 'flex-flow': 'row wrap', items: ['maps[].id', 'maps[].name'] }] }],
     },
     { type: 'fieldset', title: 'Avancé', expandable: true, expanded: false, items: ['pollInterval'] },
   ];
@@ -458,7 +519,15 @@
     const original = JSON.parse(JSON.stringify(block.devices[i]));
     $('#edit-title').textContent = 'Réglages — ' + (original.name || 'Aspirateur');
     show('edit');
-    const form = homebridge.createForm({ schema: DEVICE_SCHEMA, layout: DEVICE_LAYOUT }, original, 'Enregistrer', 'Retour');
+    // Floor picker with the floor names of this vacuum
+    const schema = JSON.parse(JSON.stringify(DEVICE_SCHEMA));
+    if (Array.isArray(original.maps) && original.maps.length > 1) {
+      schema.properties.rooms.items.properties.mapId = {
+        title: 'Étage', type: 'integer',
+        oneOf: original.maps.map((m) => ({ title: m.name || ('Carte ' + m.id), enum: [Number(m.id)] })),
+      };
+    }
+    const form = homebridge.createForm({ schema, layout: DEVICE_LAYOUT }, original, 'Enregistrer', 'Retour');
     let draft = original;
     form.onChange((change) => { draft = change; });
     form.onSubmit(async (data) => {
