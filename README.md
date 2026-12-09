@@ -25,7 +25,7 @@ L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou pl
   - robot avec station de lavage sans relevage : serpillière, ou aspiration + serpillière (pour aspirer seul, retire la serpillière) ;
   - robot sans station avec réservoir d'eau : aspiration, serpillière, ou les deux.
 - **Lavage** : sous « Laver », Maison propose 3 intensités (Silencieux, Automatique, Max) ; chacune règle l'humidité de la serpillière sur une valeur que tu choisis dans les réglages du plugin (par défaut 6, 16 et 26 sur 32).
-- **Batterie** et **erreurs** (robot coincé, bac à poussière plein ou absent, réservoir vide…).
+- **Batterie** et **erreurs** : chaque code d'erreur Dreame est traduit vers l'erreur Matter correspondante (robot coincé, bac à poussière plein ou absent, réservoir d'eau propre vide ou absent, réservoir d'eau sale plein ou absent, serpillière absente, batterie faible, roues ou brosse bloquées, capteur de navigation masqué, zone inaccessible, base introuvable). Les autres erreurs sont transmises comme erreur du fabricant, avec le texte Dreame.
 - **Identifier** fait sonner le robot (« localiser »).
 
 Apple n'accepte les aspirateurs que via **Matter** : il faut **Homebridge 2**. Le plugin tourne dans **son propre bridge** (bridge enfant), avec Matter limité à l'aspirateur et **sans HomeKit classique (HAP)**. Ton bridge principal ne change pas.

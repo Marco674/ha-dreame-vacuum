@@ -84,25 +84,86 @@ export interface MatterVacuumContext {
 /** Matter RVC operational states. */
 const OP = { STOPPED: 0, RUNNING: 1, PAUSED: 2, ERROR: 3, SEEKING_CHARGER: 64, CHARGING: 65, DOCKED: 66 } as const;
 
-/** Matter RVC error states. */
+/** Matter RVC error states (RvcOperationalState.ErrorState, Matter 1.4). */
 const ERR = {
   NONE: 0,
   UNABLE_TO_START: 1,
   UNABLE_TO_COMPLETE: 2,
+  FAILED_TO_FIND_DOCK: 64,
   STUCK: 65,
   DUST_BIN_MISSING: 66,
   DUST_BIN_FULL: 67,
   WATER_TANK_EMPTY: 68,
   WATER_TANK_MISSING: 69,
+  WATER_TANK_LID_OPEN: 70,
+  MOP_PAD_MISSING: 71,
+  LOW_BATTERY: 72,
+  CANNOT_REACH_AREA: 73,
+  DIRTY_WATER_TANK_FULL: 74,
+  DIRTY_WATER_TANK_MISSING: 75,
+  WHEELS_JAMMED: 76,
+  BRUSH_JAMMED: 77,
+  NAVIGATION_SENSOR_OBSCURED: 78,
 } as const;
 
-/** Dreame error code -> Matter error state. */
-function matterError(code: number): number {
-  if ([1, 2, 3, 5, 6, 15, 20, 25, 30].includes(code)) {
-    return ERR.STUCK;
+/** Dreame error codes (DreameVacuumErrorCode) grouped by the Matter error they correspond to. */
+const DREAME_TO_MATTER_ERROR: [number, number[]][] = [
+  // Robot stuck: wheels suspended / cliff / bumper / suffocation / blocked / stuck variants
+  [ERR.STUCK, [1, 2, 3, 5, 6, 17, 18, 25, 47, 63, 64, 80, 81, 82, 88, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 200, 226]],
+  // Dust bin / dust bag of the auto-empty station missing or open
+  [ERR.DUST_BIN_MISSING, [8, 102, 103]],
+  // Dust bin / dust bag full (or clogged)
+  [ERR.DUST_BIN_FULL, [11, 101, 104, 121]],
+  // Clean water tank empty (robot or station)
+  [ERR.WATER_TANK_EMPTY, [10, 107, 116, 213]],
+  // Clean water tank missing (robot or station)
+  [ERR.WATER_TANK_MISSING, [9, 105]],
+  // Mop pads missing / detached / not installed
+  [ERR.MOP_PAD_MISSING, [69, 70, 74, 85, 111, 120, 126, 202, 215]],
+  [ERR.LOW_BATTERY, [20, 75]],
+  // No-go zone, virtual wall, unreachable or restricted area
+  [ERR.CANNOT_REACH_AREA, [59, 61, 62, 65, 66, 67, 78]],
+  // Dirty water tank full (robot or station)
+  [ERR.DIRTY_WATER_TANK_FULL, [86, 118, 214]],
+  // Dirty water tank missing (robot or station)
+  [ERR.DIRTY_WATER_TANK_MISSING, [76, 106, 108]],
+  [ERR.WHEELS_JAMMED, [15, 16, 31, 32, 228]],
+  [ERR.BRUSH_JAMMED, [12, 13]],
+  // Optical flow, camera, infrared, LiDAR (LDS) blocked or faulty
+  [ERR.NAVIGATION_SENSOR_OBSCURED, [7, 24, 26, 27, 48, 49, 56, 79, 217]],
+  [ERR.FAILED_TO_FIND_DOCK, [19, 1000]],
+];
+
+const MATTER_ERROR_BY_DREAME_CODE = new Map<number, number>(
+  DREAME_TO_MATTER_ERROR.flatMap(([matter, codes]) => codes.map((code) => [code, matter] as [number, number])),
+);
+
+/** Cuts a string to at most `max` UTF-8 bytes (Matter string limits count bytes, accents use two). */
+function truncateUtf8(text: string, max: number): string {
+  let out = text;
+  while (Buffer.byteLength(out, 'utf8') > max) {
+    out = out.slice(0, -1);
   }
-  const map: Record<number, number> = { 8: ERR.DUST_BIN_MISSING, 10: ERR.DUST_BIN_FULL, 101: ERR.DUST_BIN_FULL, 9: ERR.WATER_TANK_MISSING, 47: ERR.WATER_TANK_EMPTY };
-  return map[code] ?? ERR.UNABLE_TO_COMPLETE;
+  return out.trim();
+}
+
+/** Manufacturer specific error state used for Dreame errors without a Matter equivalent (128..191). */
+const ERR_MANUFACTURER = 128;
+
+/** Dreame error code -> Matter error state (a manufacturer specific one when Matter has no equivalent). */
+export function matterError(code: number): number {
+  return MATTER_ERROR_BY_DREAME_CODE.get(code) ?? ERR_MANUFACTURER;
+}
+
+/**
+ * Matter OperationalError struct for a Dreame error.
+ * Matter only accepts a label on manufacturer specific errors (128..191): standard errors carry the
+ * Dreame text in the optional details instead.
+ */
+export function matterOperationalError(code: number, text: string): { errorStateId: number; errorStateLabel?: string; errorStateDetails?: string } {
+  const errorStateId = matterError(code);
+  const label = truncateUtf8(text, 64);
+  return errorStateId >= 128 && errorStateId <= 191 ? { errorStateId, errorStateLabel: label, errorStateDetails: label } : { errorStateId, errorStateDetails: label };
 }
 
 /**
@@ -274,7 +335,7 @@ export class MatterVacuum {
     device.on('unavailable', () =>
       void this.push('rvcOperationalState', {
         operationalState: OP.ERROR,
-        operationalError: { errorStateId: ERR.UNABLE_TO_COMPLETE, errorStateLabel: 'Injoignable' },
+        operationalError: { errorStateId: ERR.UNABLE_TO_COMPLETE, errorStateDetails: 'Aspirateur injoignable' },
       }),
     );
     if (device.available) {
@@ -410,7 +471,7 @@ export class MatterVacuum {
       await this.api.matter!.updateAccessoryState(this.uuid, cluster as 'rvcRunMode', attributes);
       this.lastPushed.set(cluster, key);
     } catch (err) {
-      this.log.debug(`[${this.cfg.name}] Mise à jour Matter ${cluster} refusée :`, (err as Error).message);
+      this.log.warn(`[${this.cfg.name}] Mise à jour Matter ${cluster} refusée : ${(err as Error).message.split('\n')[0].slice(0, 200)}`);
     }
   }
 
@@ -445,7 +506,7 @@ export class MatterVacuum {
     await this.push('rvcOperationalState', {
       operationalState: op,
       operationalError: d.error
-        ? { errorStateId: matterError(d.error), errorStateLabel: (ERROR_NAMES[d.error] ?? `Erreur ${d.error}`).slice(0, 64) }
+        ? matterOperationalError(d.error, ERROR_NAMES[d.error] ?? `Erreur ${d.error}`)
         : { errorStateId: ERR.NONE },
     });
     await this.push('rvcRunMode', { currentMode: d.hasTask || d.isCleaning ? RUN_MODE.CLEANING : RUN_MODE.IDLE });
