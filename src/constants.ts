@@ -68,7 +68,7 @@ export const PAUSED_TASK_STATUSES = new Set([6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 /** Task statuses that mean "returning to dock, paused". */
 export const DOCKING_PAUSED_TASK_STATUSES = new Set([11, 16]);
 
-export const SUCTION_LEVELS = ['Silencieux', 'Standard', 'Fort', 'Turbo'];
+export const SUCTION_LEVELS = ['Silencieux', 'Standard', 'Intense', 'Max'];
 
 /** Dreame cleaning modes (DreameVacuumCleaningMode). */
 export enum CleaningMode {

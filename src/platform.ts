@@ -13,6 +13,11 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
   private readonly cached = new Map<string, PlatformAccessory>();
   private readonly cachedMatter = new Map<string, MatterAccessory>();
   private readonly devices: DreameVacuumDevice[] = [];
+  /**
+   * The vacuum is an external Matter accessory: ask Homebridge to hand back its cache (context with the
+   * detected cleaning modes). Never unregister one that is still configured: that would erase its pairing.
+   */
+  readonly restoreExternalMatterAccessories = true;
 
   constructor(readonly log: Logging, readonly config: PlatformConfig, readonly api: API) {
     this.Service = api.hap.Service;
@@ -49,6 +54,7 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
       if ((cfg.homekitType ?? 'matter') === 'matter') {
         if (matterOn) {
           const uuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:matter:${key}`);
+          // Marked as used before registering: a failed registration must not lead to unregistering it (pairing loss)
           usedMatter.add(uuid);
           const vacuum = new MatterVacuum(this.api, this.log, cfg, uuid, this.cachedMatter.get(uuid)?.context as MatterVacuumContext | undefined);
           try {

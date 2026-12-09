@@ -30,7 +30,8 @@ const MOP_MODE_ID: Partial<Record<CleaningMode, number>> = {
 const MOP_MODE_TAGS: Partial<Record<CleaningMode, number[]>> = {
   [CleaningMode.MOPPING]: [TAG.MOP],
   [CleaningMode.SWEEPING_AND_MOPPING]: [TAG.VACUUM, TAG.MOP],
-  [CleaningMode.MOPPING_AFTER_SWEEPING]: [TAG.VACUUM_THEN_MOP],
+  // Apple Home does not know the VacuumThenMop tag: DeepClean + Vacuum + Mop is shown as « Deep Clean »
+  [CleaningMode.MOPPING_AFTER_SWEEPING]: [TAG.DEEP_CLEAN, TAG.VACUUM, TAG.MOP],
 };
 
 /** Matter clean modes for the cleaning modes a robot supports (empty list = vacuum only). */
