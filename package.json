@@ -6,12 +6,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Marco674/ha-dreame-vacuum.git"
+    "url": "git+https://github.com/Marco674/homebridge-dreame-vacuum.git"
   },
   "bugs": {
-    "url": "https://github.com/Marco674/ha-dreame-vacuum/issues"
+    "url": "https://github.com/Marco674/homebridge-dreame-vacuum/issues"
   },
-  "homepage": "https://github.com/Marco674/ha-dreame-vacuum#readme",
+  "homepage": "https://github.com/Marco674/homebridge-dreame-vacuum#readme",
   "main": "dist/index.js",
   "files": [
     "dist",
