@@ -34,6 +34,8 @@ export interface DeviceConfig {
   offAction?: 'dock' | 'pause' | 'stop';
   /** 'matter' (native vacuum in the Home app, default) or 'classic' (HomeKit fan + switches). */
   homekitType?: 'matter' | 'classic';
+  /** Plain HomeKit switch « Nettoyer la station » next to the Matter vacuum (enables HAP on the plugin bridge). */
+  showStationCleaningSwitch?: boolean;
   /** Mop humidity (1..32) used for the low / medium / high mop intensities of the Home app. */
   mopHumidityLow?: number;
   mopHumidityMedium?: number;

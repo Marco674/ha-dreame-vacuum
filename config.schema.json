@@ -330,6 +330,12 @@
               "maximum": 32,
               "placeholder": 26,
               "description": "Humidité (1 à 32) utilisée pour cette intensité de lavage dans l'app Maison."
+            },
+            "showStationCleaningSwitch": {
+              "title": "Interrupteur HomeKit « Nettoyer la station »",
+              "type": "boolean",
+              "default": false,
+              "description": "Interrupteur classique (HAP) qui lance ou arrête le nettoyage de la base de la station. Nécessite HAP sur le bridge du plugin (\"_bridge\": { \"hap\": { \"enabled\": true } })."
             }
           }
         }

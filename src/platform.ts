@@ -4,6 +4,7 @@ import { DreameVacuumAccessory } from './accessory';
 import { DreameVacuumDevice } from './device';
 import { createTransport, DeviceConfig } from './connect';
 import { MatterVacuum, MatterVacuumContext } from './matterAccessory';
+import { StationCleaningSwitch, stationSwitchName } from './stationSwitch';
 
 export type { DeviceConfig, RoomConfig } from './connect';
 
@@ -66,7 +67,29 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
             this.log.error(`[${cfg.name}] Publication Matter impossible : ${(err as Error).message}`);
             continue;
           }
-          void this.startDevice(cfg, (device) => vacuum.attach(device));
+          // Optional plain HomeKit switch to clean the station (needs HAP on the plugin bridge)
+          let stationSwitch: StationCleaningSwitch | undefined;
+          if (cfg.showStationCleaningSwitch) {
+            if (typeof this.api.isHapEnabled === 'function' && !this.api.isHapEnabled()) {
+              this.log.warn(
+                `[${cfg.name}] Interrupteur « Nettoyer la station » : HomeKit (HAP) est désactivé pour ce bridge. ` +
+                  'Enregistre les réglages du plugin dans Homebridge UI pour le réactiver, puis redémarre.',
+              );
+            } else {
+              const switchUuid = this.api.hap.uuid.generate(`${PLUGIN_NAME}:station-switch:${key}`);
+              usedHap.add(switchUuid);
+              let accessory = this.cached.get(switchUuid);
+              if (!accessory) {
+                accessory = new this.api.platformAccessory(stationSwitchName(cfg.name), switchUuid);
+                this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+              }
+              stationSwitch = new StationCleaningSwitch(this, accessory, cfg);
+            }
+          }
+          void this.startDevice(cfg, (device) => {
+            vacuum.attach(device);
+            stationSwitch?.attach(device);
+          });
           continue;
         }
         this.log.error(

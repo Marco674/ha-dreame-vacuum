@@ -172,8 +172,9 @@
     if (!bridge.port) bridge.port = 52100 + Math.floor(Math.random() * 800);
     if (!bridge.name) bridge.name = 'Dreame Robot Vacuum';
     if (!bridge.matter || typeof bridge.matter !== 'object') bridge.matter = { externalsOnly: true, enabled: false };
-    const classic = block.devices.some((d) => d.homekitType === 'classic');
-    bridge.hap = Object.assign({}, typeof bridge.hap === 'object' ? bridge.hap : {}, { enabled: classic });
+    // HAP only when something needs it: a classic vacuum, or the station cleaning switch
+    const needsHap = block.devices.some((d) => d.homekitType === 'classic' || d.showStationCleaningSwitch);
+    bridge.hap = Object.assign({}, typeof bridge.hap === 'object' ? bridge.hap : {}, { enabled: needsHap });
     block._bridge = bridge;
     updateBridgeBanner();
   }
@@ -570,6 +571,11 @@
           { title: 'Classique : ventilateur + interrupteurs', enum: ['classic'] },
         ],
       },
+      showStationCleaningSwitch: {
+        title: 'Interrupteur HomeKit « Nettoyer la station »', type: 'boolean', default: false,
+        description: 'Ajoute un interrupteur classique qui lance (et arrête) le nettoyage de la base de la station. Il passe par HomeKit classique : il faudra ajouter une fois le bridge « Dreame Robot Vacuum » dans Maison (code dans Homebridge UI → Statut → bridge du plugin).',
+        condition: { functionBody: 'return model.homekitType !== "classic";' },
+      },
       mopHumidityLow: { title: 'Serpillière « Faible » (Silencieux dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 6, condition: { functionBody: 'return model.homekitType !== "classic";' } },
       mopHumidityMedium: { title: 'Serpillière « Moyenne » (Automatique dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 16, condition: { functionBody: 'return model.homekitType !== "classic";' } },
       mopHumidityHigh: { title: 'Serpillière « Forte » (Max dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 26, condition: { functionBody: 'return model.homekitType !== "classic";' } },
@@ -611,7 +617,7 @@
     {
       type: 'fieldset', title: 'Dans l\'app Maison', expandable: true, expanded: true,
       description: 'En mode Matter, l\'aspirateur apparaît comme un vrai aspirateur : démarrer, pause, retour à la base, choix des pièces et de la puissance. Matter doit être activé dans Homebridge (voir l\'aide ci-dessous). En mode classique, il apparaît comme un ventilateur avec des interrupteurs.',
-      items: ['homekitType', 'offAction', 'showDockSwitch', 'showLocateSwitch', 'showPauseSwitch', 'showConsumables', 'showDockedSensor', 'showErrorSensor'],
+      items: ['homekitType', 'offAction', 'showStationCleaningSwitch', 'showDockSwitch', 'showLocateSwitch', 'showPauseSwitch', 'showConsumables', 'showDockedSensor', 'showErrorSensor'],
     },
     {
       type: 'fieldset', title: 'Pièces', expandable: true, expanded: true,
