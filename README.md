@@ -92,7 +92,9 @@ Le bouton **Lavage** de chaque aspirateur, dans les réglages du plugin, lit et 
 - **l'humidité de la serpillière**, de 1 à 32 (32 = le plus humide) ;
 - **la fréquence de lavage de la serpillière en m²** (robots avec station de lavage).
 
-Comme dans l'app Dreame, une humidité au-dessus de 26 limite la fréquence à 20 m². Si la station est réglée pour laver « par pièce » ou « intelligent », la valeur en m² n'est utilisée qu'en mode « par surface » (ce choix se fait dans l'app Dreame).
+Comme dans l'app Dreame, une humidité au-dessus de 26 limite la fréquence à 20 m².
+
+Le même panneau propose **Nettoyer la base de la station** (base et plaque de lavage), comme dans l'app Dreame. Le robot doit être sur la station ; un second bouton arrête le nettoyage en cours. Pendant ce nettoyage, Maison continue d'afficher l'aspirateur sur la base. Si la station est réglée pour laver « par pièce » ou « intelligent », la valeur en m² n'est utilisée qu'en mode « par surface » (ce choix se fait dans l'app Dreame).
 
 ### Pièces
 

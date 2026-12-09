@@ -11,6 +11,14 @@ const logger = {
   debug: () => undefined,
 };
 
+const mopState = (device) => ({
+  wetness: device.wetnessLevel,
+  area: device.selfCleanArea,
+  selfWash: device.hasSelfWashBase,
+  docked: device.isDocked,
+  stationCleaning: device.stationCleaning,
+});
+
 const withTimeout = (promise, ms, message) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
 
@@ -26,6 +34,7 @@ const withTimeout = (promise, ms, message) =>
       this.onRequest('/test', (payload) => this.test(payload));
       this.onRequest('/maps', (payload) => this.maps(payload));
       this.onRequest('/mop', (payload) => this.mop(payload));
+      this.onRequest('/station', (payload) => this.station(payload));
       this.ready();
     }
 
@@ -47,6 +56,32 @@ const withTimeout = (promise, ms, message) =>
       }
     }
 
+    /** Starts or stops the cleaning of the station base / wash board. */
+    async station(payload) {
+      let transport;
+      try {
+        const { device: cfg = {}, action } = payload || {};
+        const created = await withTimeout(createTransport(logger, cfg), 45000, 'Connexion impossible (délai dépassé)');
+        transport = created.transport;
+        const device = new DreameVacuumDevice(logger, cfg.name || 'Aspirateur', transport, 60000);
+        await withTimeout(device.fetchState(), 15000, "L'aspirateur ne répond pas (délai dépassé)");
+        if (action === 'stop') {
+          await withTimeout(device.stopStationCleaning(), 15000, 'Arrêt : délai dépassé');
+        } else {
+          await withTimeout(device.startStationCleaning(), 15000, 'Démarrage : délai dépassé');
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+        await device.fetchState();
+        return mopState(device);
+      } catch (err) {
+        throw new RequestError(err.message || String(err), { step: 'station' });
+      } finally {
+        if (transport) {
+          transport.close();
+        }
+      }
+    }
+
     /** Reads (and optionally changes) the mop humidity and washing frequency of the robot. */
     async mop(payload) {
       let transport;
@@ -64,7 +99,7 @@ const withTimeout = (promise, ms, message) =>
           await withTimeout(device.setWetnessLevel(Number(wetness)), 15000, "Réglage de l'humidité : délai dépassé");
           await device.fetchState();
         }
-        return { wetness: device.wetnessLevel, area: device.selfCleanArea, selfWash: device.hasSelfWashBase };
+        return mopState(device);
       } catch (err) {
         throw new RequestError(err.message || String(err), { step: 'mop' });
       } finally {

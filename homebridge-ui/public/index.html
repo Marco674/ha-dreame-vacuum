@@ -304,7 +304,7 @@
   // ---------- mop humidity / washing frequency (applied to the robot right away) ----------
   function renderMop(i, m) {
     const target = $('#result-' + i);
-    if (m.wetness === undefined && m.area === undefined) {
+    if (m.wetness === undefined && m.area === undefined && !m.selfWash) {
       target.innerHTML = '<div class="dv-msg dv-warn">Cet aspirateur n\'a ni réglage d\'humidité de la serpillière, ni station de lavage.</div>';
       return;
     }
@@ -318,10 +318,38 @@
           '<div class="input-group" style="max-width:220px"><input type="number" class="form-control" min="5" max="35" step="1" id="mop-a-' + i + '" value="' + m.area + '"><span class="input-group-text">m²</span></div>' +
           '<div class="form-text">Au-dessus de 26 d\'humidité, le robot limite cette valeur à 20 m².</div></div>'
         : '') +
-      '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="mop-apply-' + i + '">Appliquer au robot</button></div></div>';
+      (m.wetness !== undefined || m.area !== undefined
+        ? '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="mop-apply-' + i + '">Appliquer au robot</button></div>'
+        : '') +
+      (m.selfWash
+        ? '<hr class="my-3"><div><strong>Nettoyage de la station</strong> <span class="dv-sub">(base et plaque de lavage)</span></div>' +
+          (m.stationCleaning
+            ? '<div class="mt-1">La station est en train de se nettoyer.</div><div class="mt-2"><button type="button" class="btn btn-sm btn-outline-danger" id="station-' + i + '" data-action="stop">Arrêter le nettoyage de la station</button></div>'
+            : m.docked
+              ? '<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" id="station-' + i + '" data-action="start">Nettoyer la base de la station</button></div>'
+              : '<div class="mt-1 dv-sub">Disponible quand le robot est sur la station.</div>')
+        : '') +
+      '</div>';
     const w = $('#mop-w-' + i);
     if (w) w.addEventListener('input', () => { $('#mop-wv-' + i).textContent = w.value; });
-    $('#mop-apply-' + i).addEventListener('click', async () => {
+    const station = $('#station-' + i);
+    if (station) {
+      station.addEventListener('click', async () => {
+        const action = station.dataset.action;
+        homebridge.showSpinner();
+        try {
+          const updated = await homebridge.request('/station', { device: block.devices[i], action });
+          renderMop(i, updated);
+          homebridge.toast.success(action === 'stop' ? 'Nettoyage de la station arrêté.' : 'Nettoyage de la station lancé.', 'Station');
+        } catch (err) {
+          renderError($('#result-' + i), err);
+        } finally {
+          homebridge.hideSpinner();
+        }
+      });
+    }
+    const apply = $('#mop-apply-' + i);
+    if (apply) apply.addEventListener('click', async () => {
       const payload = { device: block.devices[i] };
       if (w) payload.wetness = Number(w.value);
       const a = $('#mop-a-' + i);

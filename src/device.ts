@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { ACTION, ActionName, ChargingStatus, CleaningMode, DOCKING_PAUSED_TASK_STATUSES, PAUSED_TASK_STATUSES, PROP, PropName, Status } from './constants';
+import { ACTION, ActionName, ChargingStatus, CleaningMode, TASK_STATION_CLEANING, DOCKING_PAUSED_TASK_STATUSES, PAUSED_TASK_STATUSES, PROP, PropName, Status } from './constants';
 import type { DreameTransport, Logger, MiotActionResult, MiotProperty } from './protocol/types';
 import { DreameError } from './protocol/types';
 
@@ -308,8 +308,39 @@ export class DreameVacuumDevice extends EventEmitter {
   /** A task exists (running or paused), excluding a paused return to the dock. */
   get hasTask(): boolean {
     const t = this.taskStatus;
+    if (this.stationCleaning) {
+      // The station cleans itself while the robot stays docked: not a cleaning task
+      return false;
+    }
     return (t !== undefined && t !== 0 && !DOCKING_PAUSED_TASK_STATUSES.has(t)) ||
       this.status === Status.CLEANING || this.status === Status.SEGMENT_CLEANING;
+  }
+
+  /** The base station is cleaning itself (wash board / base). */
+  get stationCleaning(): boolean {
+    return this.taskStatus === TASK_STATION_CLEANING || this.state.WASHBOARD_CLEANING_STATUS === 1;
+  }
+
+  /** Starts the cleaning of the station base and wash board (robot docked, self-wash station). */
+  async startStationCleaning(): Promise<void> {
+    if (!this.hasSelfWashBase) {
+      throw new DreameError("Cet aspirateur n'a pas de station de lavage");
+    }
+    if (this.stationCleaning) {
+      return;
+    }
+    if (!this.isDocked) {
+      throw new DreameError("Le robot doit être sur la station pour nettoyer la base");
+    }
+    await this.action('START_WASHING', [{ piid: PROP.CLEANING_PROPERTIES.piid, value: '5,1' }]);
+  }
+
+  /** Stops the station cleaning (same as the Dreame app: a go-home order ends it). */
+  async stopStationCleaning(): Promise<void> {
+    if (!this.stationCleaning) {
+      return;
+    }
+    await this.action(this.state.WASHBOARD_CLEANING_STATUS === 1 ? 'CHARGE' : 'STOP');
   }
 
   /** Actively cleaning right now (not paused, not returning). */
@@ -321,6 +352,9 @@ export class DreameVacuumDevice extends EventEmitter {
   get statusLabel(): string {
     if (this.error) {
       return 'En erreur';
+    }
+    if (this.stationCleaning) {
+      return 'Nettoyage de la station';
     }
     if (this.isReturning) {
       return 'Retour à la base';

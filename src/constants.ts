@@ -17,6 +17,7 @@ export const PROP = {
   AUTO_EMPTY_STATUS: { siid: 15, piid: 5 },
   WETNESS_LEVEL: { siid: 28, piid: 1 },
   ONBOARD_WETNESS_LEVEL: { siid: 4, piid: 105 },
+  WASHBOARD_CLEANING_STATUS: { siid: 27, piid: 27 },
   MAIN_BRUSH_LEFT: { siid: 9, piid: 2 },
   SIDE_BRUSH_LEFT: { siid: 10, piid: 2 },
   FILTER_LEFT: { siid: 11, piid: 1 },
@@ -38,6 +39,7 @@ export const ACTION = {
   RESET_FILTER: { siid: 11, aiid: 1 },
   RESET_MOP_PAD: { siid: 18, aiid: 1 },
   START_AUTO_EMPTY: { siid: 15, aiid: 1 },
+  START_WASHING: { siid: 4, aiid: 4 },
 } as const;
 
 export type ActionName = keyof typeof ACTION;
@@ -99,3 +101,6 @@ export const ERROR_NAMES: Record<number, string> = {
   47: 'Réservoir d\'eau propre vide', 48: 'Réservoir d\'eau sale plein', 49: 'Bac de lavage plein',
   68: 'Serpillière à remplacer', 101: 'Sac à poussière plein',
 };
+
+/** Task status of the base station cleaning (DreameVacuumTaskStatus.STATION_CLEANING). */
+export const TASK_STATION_CLEANING = 27;
