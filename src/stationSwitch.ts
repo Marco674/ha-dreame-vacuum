@@ -42,7 +42,7 @@ export class StationCleaningSwitch {
       .getService(S.AccessoryInformation)!
       .setCharacteristic(C.Manufacturer, 'Dreame')
       .setCharacteristic(C.Model, 'Nettoyage de la station')
-      .setCharacteristic(C.SerialNumber, `${cfg.deviceId ?? cfg.ip ?? 'Dreame'}-station`)
+      .setCharacteristic(C.SerialNumber, `${cfg.deviceId ?? 'Dreame'}-station`)
       .setCharacteristic(C.Name, name);
 
     // Keep only the switch (an accessory may come from the cache with older services)

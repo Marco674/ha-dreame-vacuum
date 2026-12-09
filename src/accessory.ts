@@ -35,7 +35,7 @@ export class DreameVacuumAccessory {
     info
       .setCharacteristic(C.Manufacturer, 'Dreame')
       .setCharacteristic(C.Model, device.info.model ?? 'Robot Vacuum')
-      .setCharacteristic(C.SerialNumber, cfg.deviceId ?? cfg.ip ?? 'Dreame');
+      .setCharacteristic(C.SerialNumber, cfg.deviceId ?? 'Dreame');
     this.used.add(info);
 
     // --- Main control: a fan (on = cleaning, speed = suction level) ---

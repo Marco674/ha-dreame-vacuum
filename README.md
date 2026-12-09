@@ -1,16 +1,11 @@
 # homebridge-dreame-robot-vacuum
 
-Plugin [Homebridge](https://homebridge.io) pour les aspirateurs robots **Dreame**, **MOVA**, **Trouver** et les Xiaomi basés sur Dreame.
+Plugin [Homebridge](https://homebridge.io) pour les aspirateurs robots **Dreame** ajoutés dans l'app **Dreamehome**.
 Portage en TypeScript de la partie « contrôle » de l'intégration Home Assistant [Tasshack/dreame-vacuum](https://github.com/Tasshack/dreame-vacuum) (mêmes protocoles et mêmes identifiants MIoT).
 
-## Connexions possibles
+## Connexion
 
-| `connection` | Pour qui | Ce qu'il faut |
-|---|---|---|
-| `dreame` | Robot ajouté dans l'app **Dreamehome** | identifiant + mot de passe + région |
-| `mova` / `trouver` | Apps MOVAhome / Trouver | identifiant + mot de passe + région |
-| `xiaomi` | Robot ajouté dans **Mi Home** | identifiant + mot de passe + région. Le token est récupéré dans le cloud puis le robot est piloté **en local** (ou via le cloud avec `useCloudForCommands`) |
-| `local` | Token déjà connu | `ip` + `token` (32 caractères hex) |
+Le plugin se connecte au robot par le **cloud Dreamehome** : il faut l'identifiant et le mot de passe du compte Dreamehome, et la région du serveur (« Europe » en France). La connexion locale (IP + token), le cloud Xiaomi Mi Home et les comptes MOVAhome / Trouver ne sont plus pris en charge.
 
 ## Ce qui apparaît dans l'app Maison
 
@@ -56,7 +51,7 @@ L'ancien affichage, uniquement si tu le choisis (Homebridge 1.x par exemple) ; l
 
 Ouvre les réglages du plugin (Plugins → Dreame Robot Vacuum → ⋮ → Plugin Config) :
 
-1. **+ Ajouter un aspirateur**, puis choisis l'app que tu utilises (Dreamehome, Mi Home, MOVAhome, Trouver ou Local).
+1. **+ Ajouter un aspirateur**.
 2. Saisis ton identifiant, ton mot de passe et la région, puis **Rechercher mes aspirateurs** : le plugin se connecte au compte et liste les robots trouvés.
 3. **Ajouter** sur ton robot, puis choisis l'apparence dans Maison (aspirateur Matter ou classique) et ajoute tes pièces.
 
@@ -98,15 +93,14 @@ Le même panneau propose **Nettoyer la base de la station** (base et plaque de l
 
 ### Pièces
 
-Dans les réglages du plugin, le bouton **Importer les pièces** lit les cartes enregistrées sur le robot et propose leurs pièces (noms et numéros), étage par étage. **Utiliser ces pièces** remplace la liste ; le nombre de passages déjà réglé est conservé. Il faut une connexion cloud (Dreamehome, MOVAhome, Trouver ou Mi Home) : les cartes ne sont disponibles que par le cloud.
+Dans les réglages du plugin, le bouton **Importer les pièces** lit les cartes enregistrées sur le robot et propose leurs pièces (noms et numéros), étage par étage. **Utiliser ces pièces** remplace la liste ; le nombre de passages déjà réglé est conservé.
 
 À la main, chaque pièce a un numéro (`segmentId`) : 1, 2, 3… dans l'ordre où l'app Dreame les a créées.
 
 ## Limites par rapport à l'intégration Home Assistant
 
 - Pas de carte (le décodage des cartes Dreame est très volumineux et HomeKit ne sait pas les afficher).
-- Pas de push MQTT : l'état est interrogé toutes les 10 s (local) ou 20 s (cloud) — `pollInterval`.
-- Xiaomi : si le compte demande une vérification 2FA, l'URL est affichée dans les logs ; validez-la dans un navigateur puis redémarrez Homebridge.
+- Pas de push MQTT : l'état est interrogé toutes les 20 s — `pollInterval`.
 - Les réglages avancés (mode serpillière, station, etc.) ne sont pas exposés : HomeKit n'a pas de service « aspirateur ».
 
 ## Développement

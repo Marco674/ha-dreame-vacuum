@@ -8,8 +8,6 @@ import { DreameError } from './types';
 const DREAME_STRINGS =
   'H4sIAAAAAAAC/41U23LiOBD9FSpVQ81uLcYy4eJN8UDCMDCzCRtuAbamKCEJW4ksOZaAwNevWjYJzFN4MH36pu6jbv135XFlPJoxnDDPMBJf/XWFakGjaf9HnYNY3H3ZJOOfafPL5NWqus5xNU5wZmKVsGrgIS8sfeX/xkqymxIfjkuo5V176KY0Jliwas3z/T9s5C3WnJSW/R9i8YTEPOjtSX/xNnzpPc6TUfDYTztT1FvOZDwcdqO2DfDdzwraYLPVVkiwNiybcmrlNZe0qxLMpQVpplKWmYMVbTcDsJdTrPVeZRRSVfP+Knhr4qpyX6NeGIRiQpjWqxPM2CZjOn7H7C3lVrHiuTHiCgTDJJZm5QopUm81yyr28LwEQFBhjt4bKCwUGwyRbMcJs4Lg2swCsMuNyg3Dyd0gB8qQQkpxhhNd+DscQXSiKBOuOmLb1R8l2dMqRCXAIJP0TiUJPlW04QJC4U9a14JCiDWHFGBsj1AZEBox03WFdvOq9W/4jFqLpkBDJ2ISCgSdyvgRm3PaKo42oqSFplKch9NUcOIcq8/aeaer4nS1l0JhOs1Erhhqjeil1g1xona4AiPs5V3fW3w2qcgLvOvPTKpLZjK13dlezvJNctVFSv9zw18FpivrjNOIVWEEqo5WDjz28rv49m3yrI/bP+eD+lH29QB65dGbSF73y19N9bSc9qCne+oHz4fR63G7QY+3448LSJi7DrJr49WHNhPkA6QamJdsD9fII3clPGF2PJMU1t4P/IZfczuHrFSv13LRquo1mE/1EhuTVm2DgQemriXC9oj80ldqxb+5gmbXT2GwmIUx6Xcas2f6z9p/UJMeuaYv8e1jrddfRG1YyhuC5Q7rPtaxg3u2jsQ72nHN7QQO6EkTZbByMC7t02qXNbF738ZClFOBzUZlSbvz0B0NB92yc7TLrbbSlIFxmHPIU3aq7OBkgWX0W/KLF+DTJ1xEQUba/7Gj86UgIifiYX7r33+fNai/R5PjqH//PWzgvSOiYDG8ILFQNi6U9dOTiNw3Vu4dOK2S3eXILaGx3eiNHV4miaJcRmdOlyrJSLGb8A6ml+ZNgDBtXrN6iBsIoTVDtEX8ALFGfd0KEQlwYNWNJl6vW6TO/GbI/JAFpIVbtVoIc5e8GnP163+JjsKlZAYAAA==';
 
-export type DreameAccountType = 'dreame' | 'mova' | 'trouver';
-
 export interface DreameCloudDevice {
   did: string;
   name: string;
@@ -69,7 +67,7 @@ function sortedJson(v: unknown): string {
   return JSON.stringify(v);
 }
 
-/** Dreamehome / MOVAhome / Trouver cloud client. */
+/** Dreamehome cloud client. */
 export class DreameCloud {
   private readonly s: string[];
   private readonly cid: Buffer;
@@ -92,34 +90,13 @@ export class DreameCloud {
     private readonly username: string,
     private readonly password: string,
     private readonly country: string,
-    private readonly accountType: DreameAccountType = 'dreame',
   ) {
     const s: string[] = JSON.parse(zlib.gunzipSync(Buffer.from(DREAME_STRINGS, 'base64')).toString('utf8'));
-    if (accountType === 'mova') {
-      s[0] = s[50];
-      s[3] = s[51];
-      s[5] = `${s[5].slice(0, 5)}2`;
-      this.cid = Buffer.from(s[56]);
-      this.vid = s[66];
-      this.au = s[70];
-      this.ua = s[69];
-      this.mt = true;
-    } else if (accountType === 'trouver') {
-      s[0] = s[52];
-      s[3] = s[53];
-      s[5] = `${s[5].slice(0, 5)}5`;
-      this.cid = Buffer.from(s[57]);
-      this.vid = s[67];
-      this.au = s[78];
-      this.ua = s[80];
-      this.mt = false;
-    } else {
-      this.cid = Buffer.from(s[55]);
-      this.vid = s[65];
-      this.au = s[4].split(' ').pop()!;
-      this.ua = s[79];
-      this.mt = true;
-    }
+    this.cid = Buffer.from(s[55]);
+    this.vid = s[65];
+    this.au = s[4].split(' ').pop()!;
+    this.ua = s[79];
+    this.mt = true;
     this.s = s;
   }
 
@@ -145,9 +122,6 @@ export class DreameCloud {
     }
     headers[s[44]] = this.ti ?? s[5];
     headers[s[43]] = `Basic ${this.au}`;
-    if (this.accountType === 'mova') {
-      headers[s[61]] = s[62];
-    }
     headers[s[45]] = contentType;
     return headers;
   }
@@ -219,7 +193,7 @@ export class DreameCloud {
         this.ccode = data.country ?? this.ccode;
         this.ti = data[s[17]] ?? this.ti;
         if (!refreshing) {
-          this.log.info('Connecté au cloud', this.accountType);
+          this.log.info('Connecté au cloud Dreamehome');
         }
         return;
       }
@@ -239,7 +213,7 @@ export class DreameCloud {
     } catch {
       // keep raw body
     }
-    throw new DreameError(`Connexion au cloud ${this.accountType} refusée : ${detail}`);
+    throw new DreameError(`Connexion au cloud Dreamehome refusée : ${detail}`);
   }
 
   private signed(params: Json): Json {
@@ -269,7 +243,7 @@ export class DreameCloud {
       return this.call(path, params, timeoutMs, true);
     }
     if (res.status !== 200) {
-      throw new DreameError(`Cloud ${this.accountType} : HTTP ${res.status} ${res.body.slice(0, 200)}`);
+      throw new DreameError(`Cloud Dreamehome : HTTP ${res.status} ${res.body.slice(0, 200)}`);
     }
     return JSON.parse(res.body) as Json;
   }

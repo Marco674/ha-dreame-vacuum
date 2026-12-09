@@ -35,8 +35,13 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
     this.cachedMatter.set(accessory.UUID, accessory);
   }
 
+  /**
+   * Stable key of a vacuum, used to build its accessory UUIDs. Never change how it is computed: a new UUID makes
+   * the previous Matter accessory look removed, and unregistering it erases its pairing. `ip` is kept for configs
+   * written before local connections were dropped.
+   */
   private deviceKey(cfg: DeviceConfig): string {
-    return String(cfg.deviceId ?? cfg.ip ?? cfg.name);
+    return String(cfg.deviceId ?? (cfg as { ip?: string }).ip ?? cfg.name);
   }
 
   private async setup(): Promise<void> {
@@ -136,7 +141,7 @@ export class DreameVacuumPlatform implements DynamicPlatformPlugin {
   private async startDevice(cfg: DeviceConfig, bind: (device: DreameVacuumDevice) => void, attempt = 0): Promise<void> {
     try {
       const { transport, model } = await createTransport(this.log, cfg);
-      const interval = Math.max(5, cfg.pollInterval ?? (transport.name === 'local' ? 10 : 20)) * 1000;
+      const interval = Math.max(5, cfg.pollInterval ?? 20) * 1000;
       const device = new DreameVacuumDevice(this.log, cfg.name, transport, interval);
       if (model) {
         device.info.model = model;

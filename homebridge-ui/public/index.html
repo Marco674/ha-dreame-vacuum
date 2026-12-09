@@ -16,13 +16,6 @@
   .dv-result { margin-top: 10px; font-size: .88rem; }
   .dv-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 600;
     background: rgba(128,128,128,.15); margin-right: 4px; }
-  .dv-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .dv-tile { text-align: left; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 12px;
-    background: transparent; color: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
-  .dv-tile:hover, .dv-tile:focus { border-color: #2d6cdf; background: rgba(45,108,223,.07); outline: none; }
-  .dv-tile strong { display: block; margin-bottom: 3px; }
-  .dv-tile span { font-size: .8rem; opacity: .7; }
-  .dv-steps { font-size: .8rem; opacity: .7; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
   .dv-empty { text-align: center; padding: 30px 10px; }
   .dv-muted { opacity: .55; }
   .dv-hidden { display: none !important; }
@@ -40,7 +33,7 @@
   </div>
   <div>
     <h4>Dreame Robot Vacuum</h4>
-    <p>Aspirateurs Dreame, MOVA, Trouver et Xiaomi dans l'app Maison.</p>
+    <p>Aspirateurs Dreame (compte Dreamehome) dans l'app Maison.</p>
   </div>
 </div>
 
@@ -64,24 +57,9 @@
   </details>
 </section>
 
-<!-- ============ WIZARD: STEP 1 ============ -->
-<section id="view-type" class="dv-hidden">
-  <div class="dv-steps">Étape 1 sur 2</div>
-  <h5>Avec quelle app utilises-tu ton aspirateur&nbsp;?</h5>
-  <div class="dv-tiles mt-3">
-    <button type="button" class="dv-tile" data-type="dreame"><strong>Dreamehome</strong><span>Compte Dreame (le plus courant)</span></button>
-    <button type="button" class="dv-tile" data-type="xiaomi"><strong>Xiaomi Mi Home</strong><span>Robot ajouté dans Mi Home</span></button>
-    <button type="button" class="dv-tile" data-type="mova"><strong>MOVAhome</strong><span>Robots MOVA</span></button>
-    <button type="button" class="dv-tile" data-type="trouver"><strong>Trouver</strong><span>Robots Trouver</span></button>
-    <button type="button" class="dv-tile" data-type="local"><strong>Local (avancé)</strong><span>Adresse IP + token miIO</span></button>
-  </div>
-  <button type="button" class="btn btn-link mt-3 px-0" data-back>← Retour</button>
-</section>
-
-<!-- ============ WIZARD: STEP 2 (cloud) ============ -->
+<!-- ============ ADD: Dreamehome account ============ -->
 <section id="view-cloud" class="dv-hidden">
-  <div class="dv-steps">Étape 2 sur 2</div>
-  <h5 id="cloud-title">Connexion au compte</h5>
+  <h5 id="cloud-title">Connexion à Dreamehome</h5>
   <p class="dv-sub">Les identifiants servent uniquement à joindre ton aspirateur ; ils restent dans la configuration de Homebridge.</p>
   <form id="form-cloud" autocomplete="off">
     <div class="mb-2">
@@ -103,31 +81,6 @@
   <div id="cloud-results" class="mt-3"></div>
 </section>
 
-<!-- ============ WIZARD: STEP 2 (local) ============ -->
-<section id="view-local" class="dv-hidden">
-  <div class="dv-steps">Étape 2 sur 2</div>
-  <h5>Connexion locale</h5>
-  <p class="dv-sub">Il faut l'adresse IP de l'aspirateur et son token miIO (32 caractères). Si tu ne connais pas le token, choisis plutôt « Xiaomi Mi Home » : il est récupéré automatiquement.</p>
-  <form id="form-local" autocomplete="off">
-    <div class="mb-2">
-      <label class="form-label" for="local-name">Nom dans l'app Maison</label>
-      <input class="form-control" id="local-name" value="Aspirateur" required>
-    </div>
-    <div class="mb-2">
-      <label class="form-label" for="local-ip">Adresse IP</label>
-      <input class="form-control" id="local-ip" placeholder="192.168.1.50" required pattern="^(\d{1,3}\.){3}\d{1,3}$">
-    </div>
-    <div class="mb-3">
-      <label class="form-label" for="local-token">Token</label>
-      <input class="form-control" id="local-token" required pattern="^[0-9a-fA-F]{32}$" placeholder="32 caractères hexadécimaux">
-    </div>
-    <button type="button" class="btn btn-outline-primary" id="btn-local-test">Tester</button>
-    <button type="submit" class="btn btn-primary">Ajouter</button>
-    <button type="button" class="btn btn-link" data-back>← Retour</button>
-  </form>
-  <div id="local-result" class="dv-result"></div>
-</section>
-
 <!-- ============ EDIT ============ -->
 <section id="view-edit" class="dv-hidden">
   <h5 id="edit-title">Réglages</h5>
@@ -136,11 +89,8 @@
 
 <script>
 (async () => {
-  const CONNECTIONS = {
-    dreame: 'Dreamehome', mova: 'MOVAhome', trouver: 'Trouver', xiaomi: 'Xiaomi Mi Home', local: 'Local',
-  };
   const REGIONS = [
-    ['eu', 'Europe'], ['de', 'Allemagne (Xiaomi)'], ['us', 'États-Unis'], ['cn', 'Chine'],
+    ['eu', 'Europe'], ['us', 'États-Unis'], ['cn', 'Chine'],
     ['ru', 'Russie'], ['sg', 'Singapour'], ['in', 'Inde'], ['kr', 'Corée'],
   ];
   const ROBOT_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.2"/><path d="M7 16h10"/></svg>';
@@ -196,7 +146,7 @@
   $('#btn-bridge').addEventListener('click', () => persist('Bridge Matter du plugin activé.'));
 
   // ---------- navigation ----------
-  const views = ['list', 'type', 'cloud', 'local', 'edit'];
+  const views = ['list', 'cloud', 'edit'];
   let wizard = {};
   function show(name) {
     if (name !== 'edit') {
@@ -211,21 +161,17 @@
     }
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => {
-    const current = views.find((v) => !$('#view-' + v).classList.contains('dv-hidden'));
-    show(current === 'type' ? 'list' : 'type');
-  }));
+  document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show('list')));
+
+  /** Vacuums configured with a connection this plugin no longer supports (local, Xiaomi, MOVA, Trouver). */
+  const unsupported = (d) => Boolean((d.connection && d.connection !== 'dreame') || d.token);
 
   // ---------- list ----------
   function describe(d) {
     const parts = [];
-    if (d.connection === 'local' || (!d.connection && d.token)) {
-      parts.push(d.ip || 'IP manquante');
-    } else {
-      if (d.username) parts.push(d.username);
-      if (d.country) parts.push((REGIONS.find((r) => r[0] === d.country) || [0, d.country])[1]);
-      if (d.deviceId) parts.push('did ' + d.deviceId);
-    }
+    if (d.username) parts.push(d.username);
+    if (d.country) parts.push((REGIONS.find((r) => r[0] === d.country) || [0, d.country])[1]);
+    if (d.deviceId) parts.push('did ' + d.deviceId);
     if (d.rooms && d.rooms.length) parts.push(d.rooms.length + ' pièce' + (d.rooms.length > 1 ? 's' : ''));
     return parts.join(' · ');
   }
@@ -240,14 +186,13 @@
     }
     $('#btn-add').classList.remove('btn-lg');
     list.innerHTML = block.devices.map((d, i) => {
-      const conn = d.connection || (d.token ? 'local' : 'dreame');
       return '<div class="dv-card"><div class="dv-row">' +
         '<div class="dv-robot">' + ROBOT_ICON + '</div>' +
         '<div class="dv-grow"><div class="dv-title">' + esc(d.name || 'Sans nom') + '</div>' +
-        '<div class="dv-sub"><span class="dv-pill">' + esc(CONNECTIONS[conn] || conn) + '</span><span class="dv-pill">' + (d.homekitType === 'classic' ? 'Classique' : 'Aspirateur Matter') + '</span>' + esc(describe(d)) + '</div></div>' +
+        '<div class="dv-sub"><span class="dv-pill">' + (unsupported(d) ? 'Connexion plus prise en charge' : 'Dreamehome') + '</span><span class="dv-pill">' + (d.homekitType === 'classic' ? 'Classique' : 'Aspirateur Matter') + '</span>' + esc(describe(d)) + '</div></div>' +
         '<div class="dv-actions">' +
         '<button type="button" class="btn btn-sm btn-outline-primary" data-test="' + i + '">Tester</button>' +
-        (conn !== 'local' ? '<button type="button" class="btn btn-sm btn-outline-primary" data-maps="' + i + '">Importer les pièces</button>' : '') +
+        '<button type="button" class="btn btn-sm btn-outline-primary" data-maps="' + i + '">Importer les pièces</button>' +
         '<button type="button" class="btn btn-sm btn-outline-primary" data-mop="' + i + '">Lavage</button>' +
         '<button type="button" class="btn btn-sm btn-primary" data-edit="' + i + '">Réglages</button>' +
         '<button type="button" class="btn btn-sm btn-outline-danger" data-del="' + i + '" aria-label="Supprimer">Supprimer</button>' +
@@ -434,27 +379,19 @@
   }
 
   // ---------- wizard ----------
-  $('#btn-add').addEventListener('click', () => { wizard = {}; show('type'); });
-
-  $('#cloud-country').innerHTML = REGIONS.map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('');
-
-  document.querySelectorAll('.dv-tile').forEach((tile) => tile.addEventListener('click', () => {
-    wizard = { connection: tile.dataset.type };
-    if (wizard.connection === 'local') {
-      $('#local-result').innerHTML = '';
-      show('local');
-      return;
-    }
-    // reuse credentials of an existing device of the same type, if any
-    const same = block.devices.find((d) => d.connection === wizard.connection && d.username);
+  $('#btn-add').addEventListener('click', () => {
+    wizard = { connection: 'dreame' };
+    // reuse the credentials of an already configured vacuum, if any
+    const same = block.devices.find((d) => !unsupported(d) && d.username);
     $('#cloud-user').value = same ? same.username : '';
     $('#cloud-pass').value = same ? (same.password || '') : '';
     $('#cloud-country').value = same && same.country ? same.country : 'eu';
-    $('#cloud-title').textContent = 'Connexion à ' + CONNECTIONS[wizard.connection];
     $('#cloud-results').innerHTML = '';
     show('cloud');
     $('#cloud-user').focus();
-  }));
+  });
+
+  $('#cloud-country').innerHTML = REGIONS.map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('');
 
   $('#form-cloud').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -485,7 +422,7 @@
     out.innerHTML = '<h6 class="mt-2">' + vacuums.length + ' aspirateur' + (vacuums.length > 1 ? 's trouvés' : ' trouvé') + '</h6>' +
       vacuums.map((d, i) => {
         const already = block.devices.some((c) => String(c.deviceId) === String(d.did));
-        const extra = [d.model, d.localip, d.online === false ? 'hors ligne' : null].filter(Boolean).join(' · ');
+        const extra = d.model || '';
         return '<div class="dv-card"><div class="dv-row"><div class="dv-robot">' + ROBOT_ICON + '</div>' +
           '<div class="dv-grow"><div class="dv-title">' + esc(d.name) + '</div><div class="dv-sub">' + esc(extra) + '</div></div>' +
           (already
@@ -497,73 +434,30 @@
       const d = vacuums[Number(b.dataset.pick)];
       const cfg = {
         name: d.name || 'Aspirateur',
-        connection: wizard.connection,
+        connection: 'dreame',
         username: wizard.username,
         password: wizard.password,
         country: wizard.country,
         deviceId: String(d.did),
       };
-      if (wizard.connection === 'xiaomi' && !d.hasToken) {
-        cfg.useCloudForCommands = true;
-      }
       block.devices.push(cfg);
       await persist('« ' + cfg.name + ' » ajouté.');
       editDevice(block.devices.length - 1);
     }));
   }
 
-  function localConfig() {
-    return {
-      name: $('#local-name').value.trim() || 'Aspirateur',
-      connection: 'local',
-      ip: $('#local-ip').value.trim(),
-      token: $('#local-token').value.trim().toLowerCase(),
-    };
-  }
-
-  $('#btn-local-test').addEventListener('click', async () => {
-    const form = $('#form-local');
-    if (!form.reportValidity()) return;
-    const out = $('#local-result');
-    out.innerHTML = '<span class="dv-muted">Connexion en cours…</span>';
-    try {
-      renderTest(out, await homebridge.request('/test', localConfig()));
-    } catch (err) {
-      renderError(out, err);
-    }
-  });
-
-  $('#form-local').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const cfg = localConfig();
-    block.devices.push(cfg);
-    await persist('« ' + cfg.name + ' » ajouté.');
-    editDevice(block.devices.length - 1);
-  });
-
   // ---------- edit (schema form for one device) ----------
-  const isCloud = 'return model.connection !== "local";';
   const DEVICE_SCHEMA = {
     type: 'object',
     properties: {
       name: { title: 'Nom dans l\'app Maison', type: 'string', required: true },
-      connection: {
-        title: 'Connexion', type: 'string', required: true,
-        oneOf: Object.entries(CONNECTIONS).map(([k, v]) => ({ title: v, enum: [k] })),
-      },
-      username: { title: 'Identifiant du compte', type: 'string', condition: { functionBody: isCloud } },
-      password: { title: 'Mot de passe', type: 'string', condition: { functionBody: isCloud } },
+      username: { title: 'Identifiant du compte Dreamehome', type: 'string' },
+      password: { title: 'Mot de passe', type: 'string' },
       country: {
-        title: 'Région', type: 'string', condition: { functionBody: isCloud },
+        title: 'Région', type: 'string',
         oneOf: REGIONS.map(([k, v]) => ({ title: v, enum: [k] })),
       },
-      deviceId: { title: 'ID de l\'appareil (did)', type: 'string', condition: { functionBody: isCloud } },
-      ip: { title: 'Adresse IP', type: 'string', description: 'Obligatoire en local. En Xiaomi, laisse vide pour utiliser l\'IP fournie par le cloud.' },
-      token: { title: 'Token miIO', type: 'string', pattern: '^[0-9a-fA-F]{32}$', condition: { functionBody: 'return model.connection === "local";' } },
-      useCloudForCommands: {
-        title: 'Passer par le cloud Xiaomi pour les commandes (si le robot n\'est pas joignable en local)', type: 'boolean',
-        condition: { functionBody: 'return model.connection === "xiaomi";' },
-      },
+      deviceId: { title: 'ID de l\'appareil (did)', type: 'string' },
       homekitType: {
         title: 'Apparence dans l\'app Maison', type: 'string', default: 'matter', required: true,
         oneOf: [
@@ -589,7 +483,7 @@
       showConsumables: { title: 'Entretien : brosses, filtre, serpillière', type: 'boolean', default: true, condition: { functionBody: 'return model.homekitType === "classic";' } },
       showDockedSensor: { title: 'Capteur « sur la base »', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
       showErrorSensor: { title: 'Capteur « erreur » (pour les notifications)', type: 'boolean', default: false, condition: { functionBody: 'return model.homekitType === "classic";' } },
-      pollInterval: { title: 'Actualisation (secondes)', type: 'integer', minimum: 5, placeholder: 10 },
+      pollInterval: { title: 'Actualisation (secondes)', type: 'integer', minimum: 5, placeholder: 20 },
       maps: {
         title: 'Étages', type: 'array',
         items: { type: 'object', properties: { id: { title: 'N° de carte', type: 'integer' }, name: { title: 'Nom', type: 'string' } } },
@@ -611,8 +505,8 @@
   const DEVICE_LAYOUT = [
     'name',
     {
-      type: 'fieldset', title: 'Connexion', expandable: true, expanded: false,
-      items: ['connection', 'username', 'password', 'country', 'deviceId', 'ip', 'token', 'useCloudForCommands'],
+      type: 'fieldset', title: 'Compte Dreamehome', expandable: true, expanded: false,
+      items: ['username', 'password', 'country', 'deviceId'],
     },
     {
       type: 'fieldset', title: 'Dans l\'app Maison', expandable: true, expanded: true,
@@ -621,7 +515,7 @@
     },
     {
       type: 'fieldset', title: 'Pièces', expandable: true, expanded: true,
-      description: 'Le plus simple : bouton « Importer les pièces » dans la liste des aspirateurs (connexion cloud). En mode Matter, ces pièces apparaissent dans l\'app Maison : tu choisis lesquelles nettoyer avant de lancer l\'aspirateur. En mode classique, chaque pièce devient un interrupteur. Les pièces sont numérotées 1, 2, 3… sur la carte, dans l\'ordre où l\'app Dreame les a créées : essaie un numéro et regarde quelle pièce part.',
+      description: 'Le plus simple : bouton « Importer les pièces » dans la liste des aspirateurs. En mode Matter, ces pièces apparaissent dans l\'app Maison : tu choisis lesquelles nettoyer avant de lancer l\'aspirateur. En mode classique, chaque pièce devient un interrupteur. Les pièces sont numérotées 1, 2, 3… sur la carte, dans l\'ordre où l\'app Dreame les a créées : essaie un numéro et regarde quelle pièce part.',
       items: [{
         key: 'rooms', type: 'array', notitle: true, buttonText: 'Ajouter une pièce',
         items: [{ type: 'flex', 'flex-flow': 'row wrap', items: ['rooms[].name', 'rooms[].segmentId', 'rooms[].repeats', { key: 'rooms[].mapId', condition: { functionBody: 'return Array.isArray(model.maps) && model.maps.length > 1;' } }] }],

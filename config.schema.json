@@ -3,7 +3,7 @@
   "pluginType": "platform",
   "customUi": true,
   "singular": true,
-  "headerDisplay": "Aspirateurs robots Dreame / MOVA / Trouver (et Xiaomi basés sur Dreame). Connexion locale (IP + token), via le cloud Xiaomi (Mi Home) ou via le cloud Dreamehome.",
+  "headerDisplay": "Aspirateurs robots Dreame (compte Dreamehome). Utilise de préférence l'écran de réglages du plugin : il trouve ton robot sur ton compte et configure le bridge Matter.",
   "schema": {
     "type": "object",
     "properties": {
@@ -19,58 +19,15 @@
               "required": true,
               "default": "Aspirateur"
             },
-            "connection": {
-              "title": "Connexion",
-              "type": "string",
-              "default": "dreame",
-              "oneOf": [
-                {
-                  "title": "Cloud Dreamehome",
-                  "enum": [
-                    "dreame"
-                  ]
-                },
-                {
-                  "title": "Cloud MOVAhome",
-                  "enum": [
-                    "mova"
-                  ]
-                },
-                {
-                  "title": "Cloud Trouver",
-                  "enum": [
-                    "trouver"
-                  ]
-                },
-                {
-                  "title": "Cloud Xiaomi Mi Home (récupère le token puis local)",
-                  "enum": [
-                    "xiaomi"
-                  ]
-                },
-                {
-                  "title": "Local (IP + token)",
-                  "enum": [
-                    "local"
-                  ]
-                }
-              ]
-            },
             "username": {
-              "title": "Identifiant du compte",
-              "type": "string",
-              "condition": {
-                "functionBody": "return model.devices[arrayIndices].connection !== 'local';"
-              }
+              "title": "Identifiant du compte Dreamehome",
+              "type": "string"
             },
             "password": {
               "title": "Mot de passe",
               "type": "string",
               "x-schema-form": {
                 "type": "password"
-              },
-              "condition": {
-                "functionBody": "return model.devices[arrayIndices].connection !== 'local';"
               }
             },
             "country": {
@@ -119,50 +76,19 @@
                   "enum": [
                     "kr"
                   ]
-                },
-                {
-                  "title": "Allemagne (Xiaomi)",
-                  "enum": [
-                    "de"
-                  ]
                 }
-              ],
-              "condition": {
-                "functionBody": "return model.devices[arrayIndices].connection !== 'local';"
-              }
+              ]
             },
             "deviceId": {
               "title": "ID de l'appareil (did) ou adresse MAC",
               "type": "string",
-              "description": "Optionnel : nécessaire seulement si le compte contient plusieurs aspirateurs (les IDs sont listés dans les logs)."
-            },
-            "ip": {
-              "title": "Adresse IP",
-              "type": "string",
-              "format": "ipv4",
-              "description": "Obligatoire en local ; optionnelle en Xiaomi (sinon IP fournie par le cloud)."
-            },
-            "token": {
-              "title": "Token miIO (32 caractères hex)",
-              "type": "string",
-              "pattern": "^[0-9a-fA-F]{32}$",
-              "condition": {
-                "functionBody": "return model.devices[arrayIndices].connection === 'local';"
-              }
-            },
-            "useCloudForCommands": {
-              "title": "Envoyer les commandes via le cloud Xiaomi (si l'aspirateur n'est pas joignable en local)",
-              "type": "boolean",
-              "default": false,
-              "condition": {
-                "functionBody": "return model.devices[arrayIndices].connection === 'xiaomi';"
-              }
+              "description": "Optionnel : seulement si le compte contient plusieurs aspirateurs (les IDs sont listés dans les logs)."
             },
             "pollInterval": {
               "title": "Intervalle d'actualisation (secondes)",
               "type": "integer",
               "minimum": 5,
-              "placeholder": 10
+              "placeholder": 20
             },
             "homekitType": {
               "title": "Apparence dans l'app Maison",

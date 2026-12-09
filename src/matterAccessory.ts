@@ -271,7 +271,7 @@ export class MatterVacuum {
       displayName: this.cfg.name,
       deviceType: matter.deviceTypes.RoboticVacuumCleaner,
       features: { rvcCleanMode: { directModeChange: true } },
-      serialNumber: String(this.cfg.deviceId ?? this.cfg.ip ?? this.uuid.slice(0, 8)).slice(0, 32),
+      serialNumber: String(this.cfg.deviceId ?? this.uuid.slice(0, 8)).slice(0, 32),
       manufacturer: 'Dreame',
       model: 'Robot Vacuum',
       context: { cleaningModes: this.caps.cleaningModes, mopHumidity: this.caps.mopHumidity } satisfies MatterVacuumContext,
