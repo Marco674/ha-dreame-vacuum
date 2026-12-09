@@ -332,10 +332,10 @@
               "description": "Humidité (1 à 32) utilisée pour cette intensité de lavage dans l'app Maison."
             },
             "showStationCleaningSwitch": {
-              "title": "Bouton HomeKit « Nettoyer la station »",
+              "title": "Interrupteur HomeKit « Nettoyer la station »",
               "type": "boolean",
               "default": false,
-              "description": "Bouton classique (HAP) : un appui lance le nettoyage de la base de la station, puis il revient sur éteint. Nécessite HAP sur le bridge du plugin (\"_bridge\": { \"hap\": { \"enabled\": true } })."
+              "description": "Interrupteur classique (HAP) : allumé, il lance le nettoyage de la base de la station et reste allumé pendant ce nettoyage ; éteint, il renvoie le robot à la station. Nécessite HAP sur le bridge du plugin (\"_bridge\": { \"hap\": { \"enabled\": true } })."
             }
           }
         }

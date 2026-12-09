@@ -572,8 +572,8 @@
         ],
       },
       showStationCleaningSwitch: {
-        title: 'Bouton HomeKit « Nettoyer la station »', type: 'boolean', default: false,
-        description: 'Ajoute un bouton (un appui lance le nettoyage de la base de la station, puis il revient sur éteint). Pour arrêter un nettoyage en cours, utilise le bouton « Lavage » de la liste des aspirateurs. Il passe par HomeKit classique : il faudra ajouter une fois le bridge « Dreame Robot Vacuum » dans Maison (code dans Homebridge UI → Statut → bridge du plugin).',
+        title: 'Interrupteur HomeKit « Nettoyer la station »', type: 'boolean', default: false,
+        description: 'Ajoute un interrupteur : allumé, il lance le nettoyage de la base de la station et reste allumé pendant ce nettoyage ; éteint, il renvoie le robot à la station (ce qui arrête le nettoyage). Il passe par HomeKit classique : il faudra ajouter une fois le bridge « Dreame Robot Vacuum » dans Maison (code dans Homebridge UI → Statut → bridge du plugin).',
         condition: { functionBody: 'return model.homekitType !== "classic";' },
       },
       mopHumidityLow: { title: 'Serpillière « Faible » (Silencieux dans Maison)', type: 'integer', minimum: 1, maximum: 32, placeholder: 6, condition: { functionBody: 'return model.homekitType !== "classic";' } },
