@@ -1,7 +1,7 @@
 {
   "name": "homebridge-dreame-robot-vacuum",
   "displayName": "Dreame Robot Vacuum",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Homebridge plugin for Dreame robot vacuums (Dreamehome cloud), exposed as a native Matter robot vacuum. Port of the Tasshack/dreame-vacuum Home Assistant integration.",
   "license": "MIT",
   "repository": {

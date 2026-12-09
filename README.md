@@ -93,7 +93,7 @@ Le même panneau propose **Nettoyer la base de la station** (base et plaque de l
 
 ### Pièces
 
-Dans les réglages du plugin, le bouton **Importer les pièces** lit les cartes enregistrées sur le robot et propose leurs pièces (noms et numéros), étage par étage. **Utiliser ces pièces** remplace la liste ; le nombre de passages déjà réglé est conservé.
+Dans les réglages du plugin, le bouton **Scanner les pièces** lit les cartes enregistrées sur le robot et propose leurs pièces (noms et numéros), étage par étage. **Utiliser ces pièces** remplace la liste ; le nombre de passages déjà réglé est conservé.
 
 À la main, chaque pièce a un numéro (`segmentId`) : 1, 2, 3… dans l'ordre où l'app Dreame les a créées.
 
