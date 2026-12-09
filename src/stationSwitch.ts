@@ -4,8 +4,8 @@ import type { DreameVacuumDevice } from './device';
 import type { DreameVacuumPlatform } from './platform';
 
 /**
- * Plain HomeKit (HAP) switch « Nettoyer la station », published next to the Matter vacuum:
- * on = clean the station base / wash board, off = stop it. It stays on while the station cleans.
+ * Plain HomeKit (HAP) one-press button « Nettoyer la station », published next to the Matter vacuum:
+ * a press starts the cleaning of the station base / wash board, then the switch turns itself off.
  */
 /** Names HomeKit accepts: letters, digits, spaces and simple punctuation, starting and ending with a letter or digit. */
 const VALID_HOMEKIT_NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N} '.,-]*[\p{L}\p{N}])?$/u;
@@ -67,37 +67,29 @@ export class StationCleaningSwitch {
     }
     const service = sw;
 
+    // One-press button: a press starts the station cleaning, then the switch turns itself off
     service.getCharacteristic(C.On).onSet(async (value) => {
+      if (!value) {
+        return;
+      }
+      setTimeout(() => service.updateCharacteristic(C.On, false), 1000);
       const device = this.device;
       if (!device?.available) {
         throw new platform.api.hap.HapStatusError(platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
       }
       try {
-        if (value) {
-          platform.log.info(`[${cfg.name}] Nettoyage de la station`);
-          await device.startStationCleaning();
-        } else {
-          platform.log.info(`[${cfg.name}] Arrêt du nettoyage de la station`);
-          await device.stopStationCleaning();
-        }
+        platform.log.info(`[${cfg.name}] Nettoyage de la station`);
+        await device.startStationCleaning();
       } catch (err) {
         platform.log.error(`[${cfg.name}] Nettoyage de la station impossible : ${(err as Error).message}`);
-        // Put the switch back to the real state
-        setTimeout(() => service.updateCharacteristic(C.On, device.stationCleaning), 500);
         throw new platform.api.hap.HapStatusError(platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
       }
     });
+    service.getCharacteristic(C.On).onGet(() => false);
     service.updateCharacteristic(C.On, false);
   }
 
   attach(device: DreameVacuumDevice): void {
     this.device = device;
-    const { Service: S, Characteristic: C } = this.platform;
-    const service = this.accessory.getServiceById(S.Switch, 'station-cleaning')!;
-    const refresh = () => service.updateCharacteristic(C.On, device.stationCleaning);
-    device.on('update', refresh);
-    if (device.available) {
-      refresh();
-    }
   }
 }
