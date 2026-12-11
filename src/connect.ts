@@ -53,7 +53,7 @@ export interface DiscoveredDevice {
   isVacuum: boolean;
 }
 
-export const VACUUM_MODEL = /\.vacuum\./;
+const VACUUM_MODEL = /\.vacuum\./;
 
 /** Checks the configuration uses the Dreamehome cloud and returns its credentials. */
 function requireDreame(cfg: Pick<DeviceConfig, 'connection' | 'username' | 'password'>): { username: string; password: string } {

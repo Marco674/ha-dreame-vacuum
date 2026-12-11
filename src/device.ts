@@ -356,6 +356,12 @@ export class DreameVacuumDevice extends EventEmitter {
     if (this.stationCleaning) {
       return 'Nettoyage de la station';
     }
+    if (this.mopWashing) {
+      return 'Lavage des serpillières';
+    }
+    if (this.autoEmptying) {
+      return 'Vidage du bac';
+    }
     if (this.isReturning) {
       return 'Retour à la base';
     }
@@ -428,12 +434,38 @@ export class DreameVacuumDevice extends EventEmitter {
     return this.action('LOCATE');
   }
 
-  clearWarning(): Promise<MiotActionResult> {
-    return this.action('CLEAR_WARNING');
+  /** Station empties the robot dust bin (the robot goes back to the station first if needed). */
+  async startAutoEmpty(): Promise<void> {
+    if (!this.hasAutoEmptyBase) {
+      throw new DreameError("Cet aspirateur n'a pas de station de vidage");
+    }
+    if (this.autoEmptying) {
+      return;
+    }
+    await this.action('START_AUTO_EMPTY');
   }
 
-  startAutoEmpty(): Promise<MiotActionResult> {
-    return this.action('START_AUTO_EMPTY');
+  /** The station is emptying the dust bin. */
+  get autoEmptying(): boolean {
+    return this.state.AUTO_EMPTY_STATUS === 1;
+  }
+
+  /** The station is washing the mop pads (or the robot is going back to wash them). */
+  get mopWashing(): boolean {
+    const status = this.state.SELF_WASH_BASE_STATUS;
+    return status === 1 || status === 3 || status === 5;
+  }
+
+  /** Washes the mop pads in the station (the robot goes back first if needed), or resumes a paused wash. */
+  async startMopWashing(): Promise<void> {
+    if (!this.hasSelfWashBase) {
+      throw new DreameError("Cet aspirateur n'a pas de station de lavage");
+    }
+    if (this.mopWashing) {
+      return;
+    }
+    const paused = this.state.SELF_WASH_BASE_STATUS === 4;
+    await this.action('START_WASHING', [{ piid: PROP.CLEANING_PROPERTIES.piid, value: paused ? '1,1' : '2,1' }]);
   }
 
   resetConsumable(kind: 'mainBrush' | 'sideBrush' | 'filter' | 'mopPad'): Promise<MiotActionResult> {

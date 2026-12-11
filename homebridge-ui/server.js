@@ -17,6 +17,9 @@ const mopState = (device) => ({
   selfWash: device.hasSelfWashBase,
   docked: device.isDocked,
   stationCleaning: device.stationCleaning,
+  autoEmpty: device.hasAutoEmptyBase,
+  autoEmptying: device.autoEmptying,
+  mopWashing: device.mopWashing,
 });
 
 const withTimeout = (promise, ms, message) =>
@@ -56,7 +59,7 @@ const withTimeout = (promise, ms, message) =>
       }
     }
 
-    /** Starts or stops the cleaning of the station base / wash board. */
+    /** Station commands: clean the base (start / stop), empty the dust bin, wash the mop pads. */
     async station(payload) {
       let transport;
       try {
@@ -65,11 +68,17 @@ const withTimeout = (promise, ms, message) =>
         transport = created.transport;
         const device = new DreameVacuumDevice(logger, cfg.name || 'Aspirateur', transport, 60000);
         await withTimeout(device.fetchState(), 15000, "L'aspirateur ne répond pas (délai dépassé)");
-        if (action === 'stop') {
-          await withTimeout(device.stopStationCleaning(), 15000, 'Arrêt : délai dépassé');
-        } else {
-          await withTimeout(device.startStationCleaning(), 15000, 'Démarrage : délai dépassé');
+        const commands = {
+          stop: () => device.stopStationCleaning(),
+          start: () => device.startStationCleaning(),
+          empty: () => device.startAutoEmpty(),
+          wash: () => device.startMopWashing(),
+        };
+        const run = commands[action];
+        if (!run) {
+          throw new Error(`Action inconnue : ${action}`);
         }
+        await withTimeout(run(), 15000, 'Commande : délai dépassé');
         await new Promise((r) => setTimeout(r, 2000));
         await device.fetchState();
         return mopState(device);

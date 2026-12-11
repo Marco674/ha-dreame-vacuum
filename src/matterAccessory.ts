@@ -17,7 +17,6 @@ const TAG = {
   DEEP_CLEAN: 16384,
   VACUUM: 16385,
   MOP: 16386,
-  VACUUM_THEN_MOP: 16387,
 } as const;
 
 /** Clean mode ids 1..4 = vacuum at suction level 0..3; mop modes have fixed ids. */
@@ -42,7 +41,7 @@ const MOP_INTENSITIES = [
 ];
 
 /** Default mop humidity (1..32) for the three Home app mop intensities. */
-export const DEFAULT_MOP_HUMIDITY = [6, 16, 26];
+const DEFAULT_MOP_HUMIDITY = [6, 16, 26];
 
 /** Capabilities remembered between restarts, they shape the Matter mode list. */
 export interface CleanModeCapabilities {
@@ -87,7 +86,6 @@ const OP = { STOPPED: 0, RUNNING: 1, PAUSED: 2, ERROR: 3, SEEKING_CHARGER: 64, C
 /** Matter RVC error states (RvcOperationalState.ErrorState, Matter 1.4). */
 const ERR = {
   NONE: 0,
-  UNABLE_TO_START: 1,
   UNABLE_TO_COMPLETE: 2,
   FAILED_TO_FIND_DOCK: 64,
   STUCK: 65,
@@ -95,7 +93,6 @@ const ERR = {
   DUST_BIN_FULL: 67,
   WATER_TANK_EMPTY: 68,
   WATER_TANK_MISSING: 69,
-  WATER_TANK_LID_OPEN: 70,
   MOP_PAD_MISSING: 71,
   LOW_BATTERY: 72,
   CANNOT_REACH_AREA: 73,
@@ -151,7 +148,7 @@ function truncateUtf8(text: string, max: number): string {
 const ERR_MANUFACTURER = 128;
 
 /** Dreame error code -> Matter error state (a manufacturer specific one when Matter has no equivalent). */
-export function matterError(code: number): number {
+function matterError(code: number): number {
   return MATTER_ERROR_BY_DREAME_CODE.get(code) ?? ERR_MANUFACTURER;
 }
 
@@ -160,7 +157,7 @@ export function matterError(code: number): number {
  * Matter only accepts a label on manufacturer specific errors (128..191): standard errors carry the
  * Dreame text in the optional details instead.
  */
-export function matterOperationalError(code: number, text: string): { errorStateId: number; errorStateLabel?: string; errorStateDetails?: string } {
+function matterOperationalError(code: number, text: string): { errorStateId: number; errorStateLabel?: string; errorStateDetails?: string } {
   const errorStateId = matterError(code);
   const label = truncateUtf8(text, 64);
   return errorStateId >= 128 && errorStateId <= 191 ? { errorStateId, errorStateLabel: label, errorStateDetails: label } : { errorStateId, errorStateDetails: label };

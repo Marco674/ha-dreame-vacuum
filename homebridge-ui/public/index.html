@@ -65,7 +65,7 @@
 
 <!-- ============ ADD: Dreamehome account ============ -->
 <section id="view-cloud" class="dv-hidden">
-  <h5 id="cloud-title">Connexion à Dreamehome</h5>
+  <h5>Connexion à Dreamehome</h5>
   <p class="dv-sub">Les identifiants servent uniquement à joindre ton aspirateur ; ils restent dans la configuration de Homebridge.</p>
   <form id="form-cloud" autocomplete="off">
     <div class="mb-2">
@@ -129,6 +129,18 @@
     const hex = () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase();
     return ['0E', hex(), hex(), hex(), hex(), hex()].join(':');
   }
+  /** Random HomeKit setup code (XXX-XX-XXX), avoiding the codes HomeKit refuses. */
+  function randomPin() {
+    const banned = new Set(['00000000', '11111111', '22222222', '33333333', '44444444', '55555555', '66666666', '77777777', '88888888', '99999999', '12345678', '87654321']);
+    let digits;
+    do {
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      digits = Array.from(bytes, (b) => String(b % 10)).join('');
+    } while (banned.has(digits));
+    return digits.slice(0, 3) + '-' + digits.slice(3, 5) + '-' + digits.slice(5);
+  }
+
   function hasChildBridge() {
     return Boolean(block._bridge && block._bridge.username && block._bridge.matter);
   }
@@ -136,6 +148,8 @@
     const bridge = block._bridge && typeof block._bridge === 'object' ? block._bridge : {};
     if (!bridge.username) bridge.username = randomMac();
     if (!bridge.port) bridge.port = 52100 + Math.floor(Math.random() * 800);
+    // Own random HomeKit code, so the plugin bridge never inherits a well-known code from the main bridge
+    if (!bridge.pin) bridge.pin = randomPin();
     if (!bridge.name) bridge.name = 'Dreame Robot Vacuum';
     if (!bridge.matter || typeof bridge.matter !== 'object') bridge.matter = { externalsOnly: true, enabled: false };
     // HAP only when something needs it: a classic vacuum, or the station cleaning switch
@@ -268,7 +282,7 @@
   // ---------- mop humidity / washing frequency (applied to the robot right away) ----------
   function renderMop(i, m) {
     const target = $('#result-' + i);
-    if (m.wetness === undefined && m.area === undefined && !m.selfWash) {
+    if (m.wetness === undefined && m.area === undefined && !m.selfWash && !m.autoEmpty) {
       target.innerHTML = '<div class="dv-msg dv-warn">Cet aspirateur n\'a ni réglage d\'humidité de la serpillière, ni station de lavage.</div>';
       return;
     }
@@ -285,26 +299,38 @@
       (m.wetness !== undefined || m.area !== undefined
         ? '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="mop-apply-' + i + '">Appliquer au robot</button></div>'
         : '') +
-      (m.selfWash
-        ? '<hr class="my-3"><div><strong>Nettoyage de la station</strong> <span class="dv-sub">(base et plaque de lavage)</span></div>' +
-          (m.stationCleaning
-            ? '<div class="mt-1">La station est en train de se nettoyer.</div><div class="mt-2"><button type="button" class="btn btn-sm btn-outline-danger" id="station-' + i + '" data-action="stop">Arrêter le nettoyage de la station</button></div>'
-            : m.docked
-              ? '<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" id="station-' + i + '" data-action="start">Nettoyer la base de la station</button></div>'
-              : '<div class="mt-1 dv-sub">Disponible quand le robot est sur la station.</div>')
+      (m.selfWash || m.autoEmpty
+        ? '<hr class="my-3"><div><strong>Station</strong></div>' +
+          (m.stationCleaning ? '<div class="mt-1">La station est en train de nettoyer sa base.</div>'
+            : m.mopWashing ? '<div class="mt-1">Lavage des serpillières en cours.</div>'
+            : m.autoEmptying ? '<div class="mt-1">Vidage du bac en cours.</div>' : '') +
+          '<div class="mt-2 d-flex flex-wrap gap-2">' +
+          (m.selfWash
+            ? '<button type="button" class="btn btn-sm btn-outline-primary" data-station="wash"' + (m.mopWashing ? ' disabled' : '') + '>Laver les serpillières</button>'
+            : '') +
+          (m.autoEmpty
+            ? '<button type="button" class="btn btn-sm btn-outline-primary" data-station="empty"' + (m.autoEmptying ? ' disabled' : '') + '>Vider le bac</button>'
+            : '') +
+          (m.selfWash
+            ? (m.stationCleaning
+              ? '<button type="button" class="btn btn-sm btn-outline-danger" data-station="stop">Arrêter le nettoyage de la base</button>'
+              : '<button type="button" class="btn btn-sm btn-outline-primary" data-station="start"' + (m.docked ? '' : ' disabled title="Le robot doit être sur la station"') + '>Nettoyer la base de la station</button>')
+            : '') +
+          '</div>' +
+          '<div class="form-text">Laver les serpillières et vider le bac : si le robot n\'est pas sur la station, il y retourne d\'abord.</div>'
         : '') +
       '</div>';
     const w = $('#mop-w-' + i);
     if (w) w.addEventListener('input', () => { $('#mop-wv-' + i).textContent = w.value; });
-    const station = $('#station-' + i);
-    if (station) {
+    for (const station of $('#result-' + i).querySelectorAll('[data-station]')) {
       station.addEventListener('click', async () => {
-        const action = station.dataset.action;
+        const action = station.dataset.station;
         homebridge.showSpinner();
         try {
           const updated = await homebridge.request('/station', { device: block.devices[i], action });
           renderMop(i, updated);
-          homebridge.toast.success(action === 'stop' ? 'Nettoyage de la station arrêté.' : 'Nettoyage de la station lancé.', 'Station');
+          const done = { stop: 'Nettoyage de la base arrêté.', start: 'Nettoyage de la base lancé.', empty: 'Vidage du bac lancé.', wash: 'Lavage des serpillières lancé.' };
+          homebridge.toast.success(done[action] || 'Commande envoyée.', 'Station');
         } catch (err) {
           renderError($('#result-' + i), err);
         } finally {
@@ -539,7 +565,7 @@
     'name',
     {
       type: 'fieldset', title: 'Compte Dreamehome', expandable: true, expanded: false,
-      items: ['username', 'password', 'country', 'deviceId'],
+      items: ['username', { key: 'password', type: 'password' }, 'country', 'deviceId'],
     },
     {
       type: 'fieldset', title: 'Dans l\'app Maison', expandable: true, expanded: true,

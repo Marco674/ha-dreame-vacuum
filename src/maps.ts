@@ -53,7 +53,7 @@ const ROOM_TYPE_NAMES: Record<number, string> = {
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Decodes one map blob: base64 (url-safe) [+ ",key" -> AES-CBC] + zlib, then header + pixels + JSON. */
-export function decodeMapBlob(blob: string, iv: string | undefined): { mapId: number; json: Json } {
+function decodeMapBlob(blob: string, iv: string | undefined): { mapId: number; json: Json } {
   let raw = blob.trim().replace(/_/g, '/').replace(/-/g, '+');
   let key: string | undefined;
   const comma = raw.indexOf(',');
@@ -73,7 +73,7 @@ export function decodeMapBlob(blob: string, iv: string | undefined): { mapId: nu
   }
   let map: Buffer;
   try {
-    map = zlib.inflateSync(data, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+    map = zlib.inflateSync(data, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: 32 * 1024 * 1024 });
   } catch (err) {
     throw new DreameError(`Carte illisible (${(err as Error).message})`);
   }
@@ -96,7 +96,7 @@ export function decodeMapBlob(blob: string, iv: string | undefined): { mapId: nu
 }
 
 /** Rooms listed in a decoded map JSON (hidden rooms excluded), with the names the app shows. */
-export function roomsFromMapJson(json: Json): MapRoom[] {
+function roomsFromMapJson(json: Json): MapRoom[] {
   const segInfo = (json.seg_inf ?? {}) as Record<string, Json>;
   const hidden = new Set<number>(Array.isArray(json.delsr) ? json.delsr.map(Number) : []);
   const rooms: MapRoom[] = [];

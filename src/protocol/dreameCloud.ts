@@ -18,6 +18,14 @@ export interface DreameCloudDevice {
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/** Size limits for cloud data (answers, decompressed answers, downloaded files). */
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+const MAX_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
+const MAX_DOWNLOAD_BYTES = 16 * 1024 * 1024;
+
+/** Region codes the Dreamehome servers use (they become part of the server host name). */
+const REGION = /^[a-z]{2}$/;
+
 const md5 = (s: string) => crypto.createHash('md5').update(s, 'utf8').digest('hex');
 
 const agent = new https.Agent({
@@ -91,6 +99,9 @@ export class DreameCloud {
     private readonly password: string,
     private readonly country: string,
   ) {
+    if (!REGION.test(country)) {
+      throw new DreameError(`Région de serveur invalide : « ${country} » (attendu : eu, us, cn…)`);
+    }
     const s: string[] = JSON.parse(zlib.gunzipSync(Buffer.from(DREAME_STRINGS, 'base64')).toString('utf8'));
     this.cid = Buffer.from(s[55]);
     this.vid = s[65];
@@ -134,15 +145,23 @@ export class DreameCloud {
         { method, agent, headers: { ...headers, 'content-length': String(data.length) }, timeout: timeoutMs },
         (res) => {
           const chunks: Buffer[] = [];
-          res.on('data', (c: Buffer) => chunks.push(c));
+          let size = 0;
+          res.on('data', (c: Buffer) => {
+            size += c.length;
+            if (size > MAX_RESPONSE_BYTES) {
+              req.destroy(new DreameError('Réponse du cloud trop volumineuse'));
+              return;
+            }
+            chunks.push(c);
+          });
           res.on('end', () => {
             let buf = Buffer.concat(chunks);
             const enc = String(res.headers['content-encoding'] ?? '').toLowerCase();
             try {
               if (enc.includes('gzip')) {
-                buf = zlib.gunzipSync(buf);
+                buf = zlib.gunzipSync(buf, { maxOutputLength: MAX_DECOMPRESSED_BYTES });
               } else if (enc.includes('deflate')) {
-                buf = zlib.inflateSync(buf);
+                buf = zlib.inflateSync(buf, { maxOutputLength: MAX_DECOMPRESSED_BYTES });
               }
             } catch (err) {
               reject(err);
@@ -288,11 +307,27 @@ export class DreameCloud {
   }
 
   async download(url: string): Promise<Buffer> {
+    if (!url.startsWith('https://')) {
+      throw new DreameError('Adresse de téléchargement refusée (https attendu)');
+    }
     const res = await fetch(url, { headers: { 'User-Agent': this.s[68] }, signal: AbortSignal.timeout(20000) });
-    if (!res.ok) {
+    if (!res.ok || !res.url.startsWith('https://')) {
       throw new DreameError(`Téléchargement impossible (HTTP ${res.status})`);
     }
-    return Buffer.from(await res.arrayBuffer());
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_DOWNLOAD_BYTES) {
+      throw new DreameError('Fichier du cloud trop volumineux');
+    }
+    // Read the body chunk by chunk so a missing or false length can not exceed the limit
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of res.body ?? []) {
+      size += (chunk as Uint8Array).length;
+      if (size > MAX_DOWNLOAD_BYTES) {
+        throw new DreameError('Fichier du cloud trop volumineux');
+      }
+      chunks.push(Buffer.from(chunk as Uint8Array));
+    }
+    return Buffer.concat(chunks);
   }
 
   sendCommandPath(bindDomain: string | undefined): string {

@@ -9,5 +9,5 @@ Idées et corrections à faire plus tard. Rien ici n'est lancé sans feu vert.
 ## Fait
 
 - **Compatibilité Node.js 26** (0.2.0) — `engines.node` accepte `^26` ; validé sur le serveur en Node 26.14.
-- **Import automatique des pièces depuis la carte du robot** (0.5.0) — bouton « Importer les pièces » dans les réglages du plugin (connexion cloud).
+- **Import automatique des pièces depuis la carte du robot** (0.5.0) — bouton « Scanner les pièces » dans les réglages du plugin, proposé aussi à l'ajout d'un aspirateur.
 - **Plusieurs étages** (0.5.0) — chaque carte enregistrée devient un étage dans Maison, avec ses pièces.

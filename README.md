@@ -82,14 +82,22 @@ Si le compte contient plusieurs aspirateurs, les `did` sont listés dans les log
 
 ### Lavage : humidité et fréquence
 
-Le bouton **Lavage** de chaque aspirateur, dans les réglages du plugin, lit et règle directement dans le robot (comme l'app Dreame) :
+Le bouton **Lavage et station** de chaque aspirateur, dans les réglages du plugin, lit et règle directement dans le robot (comme l'app Dreame) :
 
 - **l'humidité de la serpillière**, de 1 à 32 (32 = le plus humide) ;
 - **la fréquence de lavage de la serpillière en m²** (robots avec station de lavage).
 
-Comme dans l'app Dreame, une humidité au-dessus de 26 limite la fréquence à 20 m².
+Comme dans l'app Dreame, une humidité au-dessus de 26 limite la fréquence à 20 m². Si la station est réglée pour laver « par pièce » ou « intelligent », la valeur en m² n'est utilisée qu'en mode « par surface » (ce choix se fait dans l'app Dreame).
 
-Le même panneau propose **Nettoyer la base de la station** (base et plaque de lavage), comme dans l'app Dreame. Le robot doit être sur la station ; un second bouton arrête le nettoyage en cours. Pendant ce nettoyage, Maison continue d'afficher l'aspirateur sur la base. Pour le lancer depuis Maison (ou une automatisation), coche **Interrupteur HomeKit « Nettoyer la station »** dans les réglages de l'aspirateur : le plugin publie alors un interrupteur classique (allumé = nettoyage de la station, il reste allumé pendant ce nettoyage ; éteint = retour du robot à la station). Il passe par HomeKit classique : ajoute une fois le bridge « Dreame Robot Vacuum » dans Maison, avec le code affiché dans Homebridge UI. Si la station est réglée pour laver « par pièce » ou « intelligent », la valeur en m² n'est utilisée qu'en mode « par surface » (ce choix se fait dans l'app Dreame).
+Le même panneau propose aussi, comme dans l'app Dreame :
+
+- **Laver les serpillières** (ou reprendre un lavage en pause) ;
+- **Vider le bac** à poussière (station de vidage) ;
+- **Nettoyer la base de la station** (base et plaque de lavage ; le robot doit être sur la station), avec un bouton pour arrêter ce nettoyage.
+
+Pour laver les serpillières ou vider le bac, si le robot n'est pas sur la station, il y retourne d'abord.
+
+Pendant le nettoyage de la base, Maison continue d'afficher l'aspirateur sur la base. Pour lancer ce nettoyage depuis Maison (ou une automatisation), coche **Interrupteur HomeKit « Nettoyer la station »** dans les réglages de l'aspirateur : le plugin publie alors un interrupteur classique (allumé = nettoyage de la station, il reste allumé pendant ce nettoyage ; éteint = retour du robot à la station). Il passe par HomeKit classique : ajoute une fois le bridge « Dreame Robot Vacuum » dans Maison, avec le code affiché dans Homebridge UI.
 
 ### Pièces
 

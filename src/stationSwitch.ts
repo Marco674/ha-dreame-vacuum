@@ -27,7 +27,7 @@ export class StationCleaningSwitch {
   constructor(
     private readonly platform: DreameVacuumPlatform,
     private readonly accessory: PlatformAccessory,
-    private readonly cfg: DeviceConfig,
+    cfg: DeviceConfig,
   ) {
     const { Service: S, Characteristic: C } = platform;
 

@@ -1,12 +1,9 @@
 /** MIoT mappings taken from the Tasshack/dreame-vacuum integration (dreame/types.py). */
 export const PROP = {
-  STATE: { siid: 2, piid: 1 },
   ERROR: { siid: 2, piid: 2 },
   BATTERY_LEVEL: { siid: 3, piid: 1 },
   CHARGING_STATUS: { siid: 3, piid: 2 },
   STATUS: { siid: 4, piid: 1 },
-  CLEANING_TIME: { siid: 4, piid: 2 },
-  CLEANED_AREA: { siid: 4, piid: 3 },
   SUCTION_LEVEL: { siid: 4, piid: 4 },
   WATER_VOLUME: { siid: 4, piid: 5 },
   TASK_STATUS: { siid: 4, piid: 7 },
@@ -32,7 +29,6 @@ export const ACTION = {
   CHARGE: { siid: 3, aiid: 1 },
   START_CUSTOM: { siid: 4, aiid: 1 },
   STOP: { siid: 4, aiid: 2 },
-  CLEAR_WARNING: { siid: 4, aiid: 3 },
   LOCATE: { siid: 7, aiid: 1 },
   RESET_MAIN_BRUSH: { siid: 9, aiid: 1 },
   RESET_SIDE_BRUSH: { siid: 10, aiid: 1 },
@@ -52,19 +48,10 @@ export enum ChargingStatus {
 }
 
 export enum Status {
-  IDLE = 0,
   PAUSED = 1,
   CLEANING = 2,
   BACK_HOME = 3,
-  PARTIAL_CLEANING = 4,
-  CHARGING = 6,
-  ERROR = 12,
-  SLEEPING = 14,
-  STANDBY = 17,
   SEGMENT_CLEANING = 18,
-  ZONE_CLEANING = 19,
-  SPOT_CLEANING = 20,
-  FAST_MAPPING = 21,
 }
 
 /** Task statuses that mean "a task exists but is paused". */
