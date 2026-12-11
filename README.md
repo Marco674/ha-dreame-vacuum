@@ -23,14 +23,17 @@ L'aspirateur apparaît comme un **aspirateur robot** dans Maison (iOS 18.4 ou pl
 - **Batterie** et **erreurs** : chaque code d'erreur Dreame est traduit vers l'erreur Matter correspondante (robot coincé, bac à poussière plein ou absent, réservoir d'eau propre vide ou absent, réservoir d'eau sale plein ou absent, serpillière absente, batterie faible, roues ou brosse bloquées, capteur de navigation masqué, zone inaccessible, base introuvable). Les autres erreurs sont transmises comme erreur du fabricant, avec le texte Dreame.
 - **Identifier** fait sonner le robot (« localiser »).
 
+L'usure des consommables (brosses, filtre, serpillière) n'apparaît pas dans Maison : Matter ne la prévoit pas pour un aspirateur. Elle reste visible avec le bouton **Tester** des réglages du plugin.
+
 Apple n'accepte les aspirateurs que via **Matter** : il faut **Homebridge 2**. Le plugin tourne dans **son propre bridge** (bridge enfant), avec Matter limité à l'aspirateur et **sans HomeKit classique (HAP)**. Ton bridge principal ne change pas.
 
-Ce bridge est configuré automatiquement quand tu enregistres les réglages du plugin dans Homebridge UI (bouton **Activer** si le bandeau l'indique). Sans Homebridge UI, ajoute ce bloc dans la configuration de la plateforme `DreameRobotVacuum` :
+Ce bridge est configuré automatiquement quand tu enregistres les réglages du plugin dans Homebridge UI (bouton **Activer** si le bandeau l'indique). Il reçoit son propre code d'appairage HomeKit, tiré au hasard, utile seulement pour les éléments HomeKit classiques (interrupteur « Nettoyer la station », mode classique). Sans Homebridge UI, ajoute ce bloc dans la configuration de la plateforme `DreameRobotVacuum` (choisis ton propre `pin`) :
 
 ```json
 "_bridge": {
   "username": "0E:12:34:56:78:9A",
   "port": 52300,
+  "pin": "482-91-573",
   "name": "Dreame Robot Vacuum",
   "hap": { "enabled": false },
   "matter": { "externalsOnly": true, "enabled": false }
@@ -53,9 +56,16 @@ Ouvre les réglages du plugin (Plugins → Dreame Robot Vacuum → ⋮ → Plugi
 
 1. **+ Ajouter un aspirateur**.
 2. Saisis ton identifiant, ton mot de passe et la région, puis **Rechercher mes aspirateurs** : le plugin se connecte au compte et liste les robots trouvés.
-3. **Ajouter** sur ton robot, puis choisis l'apparence dans Maison (aspirateur Matter ou classique) et ajoute tes pièces.
+3. **Ajouter** sur ton robot.
+4. Étape **Pièces** : **Scanner les pièces du robot** lit les pièces enregistrées sur sa carte ; **Utiliser ces pièces** les enregistre (ou **Plus tard**).
+5. Les **réglages** de l'aspirateur s'ouvrent : apparence dans Maison, intensités de lavage, pièces, etc.
 
-Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son état, sa batterie et l'usure des consommables. Les changements sont enregistrés directement ; redémarre Homebridge pour les appliquer.
+Les changements sont enregistrés directement ; redémarre Homebridge pour les appliquer.
+
+Chaque aspirateur de la liste a :
+
+- une rangée de boutons de **configuration** : **Tester** (se connecte au robot et affiche son état, sa batterie et l'usure des consommables), **Scanner les pièces**, **Réglages** et **Supprimer** (deux clics pour confirmer) ;
+- en dessous, une ligne **Robot** avec le bouton **Lavage et station**, qui ouvre le panneau de pilotage décrit plus bas.
 
 ### À la main (config.json)
 
@@ -65,7 +75,6 @@ Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son
   "devices": [
     {
       "name": "Aspirateur",
-      "connection": "dreame",
       "username": "moi@example.com",
       "password": "••••••",
       "country": "eu",
@@ -78,18 +87,20 @@ Chaque aspirateur a un bouton **Tester** qui se connecte au robot et affiche son
 }
 ```
 
-Si le compte contient plusieurs aspirateurs, les `did` sont listés dans les logs au démarrage : renseignez `deviceId`.
+Si le compte contient plusieurs aspirateurs, les `did` sont listés dans les logs au démarrage : renseigne `deviceId`.
 
-### Lavage : humidité et fréquence
+### Lavage et station
 
-Le bouton **Lavage et station** de chaque aspirateur, dans les réglages du plugin, lit et règle directement dans le robot (comme l'app Dreame) :
+Le bouton **Lavage et station** (ligne **Robot** de chaque aspirateur) ouvre un panneau qui agit directement sur le robot, comme l'app Dreame.
+
+**Lavage** (en haut du panneau) : lit et règle, puis **Appliquer au robot** :
 
 - **l'humidité de la serpillière**, de 1 à 32 (32 = le plus humide) ;
 - **la fréquence de lavage de la serpillière en m²** (robots avec station de lavage).
 
 Comme dans l'app Dreame, une humidité au-dessus de 26 limite la fréquence à 20 m². Si la station est réglée pour laver « par pièce » ou « intelligent », la valeur en m² n'est utilisée qu'en mode « par surface » (ce choix se fait dans l'app Dreame).
 
-Le même panneau propose aussi, comme dans l'app Dreame :
+**Station** (en bas du panneau, fais défiler si besoin) :
 
 - **Laver les serpillières** (ou reprendre un lavage en pause) ;
 - **Vider le bac** à poussière (station de vidage) ;
@@ -107,9 +118,10 @@ Dans les réglages du plugin, le bouton **Scanner les pièces** lit les cartes e
 
 ## Limites par rapport à l'intégration Home Assistant
 
-- Pas de carte (le décodage des cartes Dreame est très volumineux et HomeKit ne sait pas les afficher).
+- Pas de carte dans Maison : Matter n'en prévoit pas pour un aspirateur.
+- Pendant un nettoyage complet, Maison n'affiche pas la pièce où se trouve le robot (seulement quand une seule pièce a été lancée).
 - Pas de push MQTT : l'état est interrogé toutes les 20 s — `pollInterval`.
-- Les réglages avancés (mode serpillière, station, etc.) ne sont pas exposés : HomeKit n'a pas de service « aspirateur ».
+- Les réglages avancés de l'app Dreame (lavage « par pièce » ou « intelligent », eau chaude, séchage, serpillière extensible…) ne sont pas repris : seuls l'humidité, la fréquence en m² et les commandes de la station le sont, dans le panneau **Lavage et station**.
 
 ## Développement
 
